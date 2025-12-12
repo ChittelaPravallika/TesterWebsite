@@ -1,0 +1,120 @@
+/* styles/lobby.css */
+.lobby-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.lobby-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0;
+}
+
+.game-card {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: var(--transition);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.game-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--primary);
+  background: rgba(124, 58, 237, 0.1);
+}
+
+.game-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), var(--accent));
+}
+
+.game-card h4 {
+  color: white;
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.game-card .game-meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--gray);
+  font-size: 0.85rem;
+  margin-top: 1rem;
+}
+
+.lobby-category-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 1.5rem 0 1rem;
+  grid-column: 1 / -1;
+}
+
+.game-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.tag {
+  padding: 0.25rem 0.5rem;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: var(--gray-light);
+}
+
+.tag-rtp {
+  background: rgba(16, 185, 129, 0.2);
+  color: var(--success);
+}
+
+.tag-vol {
+  background: rgba(245, 158, 11, 0.2);
+  color: var(--accent);
+}
+
+.tag-mode {
+  background: rgba(124, 58, 237, 0.2);
+  color: var(--primary);
+}
+.launch-response-card {
+  background: rgba(31, 41, 55, 0.6);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  border-radius: var(--border-radius);
+  padding: 1.5rem;
+  margin-top: 1rem;
+}
+
+.launch-success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.launch-game-info h3 {
+  color: white;
+  margin-bottom: 0.5rem;
+}
+
+.launch-session-info h4,
+.launch-details h4 {
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}

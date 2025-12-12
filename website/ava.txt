@@ -1,0 +1,4090 @@
+// app.js / main.js - Entry point
+(function () {
+  const { state, loadTokensFromStorage, clearTokens, submitRegistration, getFieldErrorMessage } = window.PamApi;
+
+  let modules = {};
+  let registrationFields = [];
+  // Variable to store the response from the last game launch API call
+  let currentLaunchData = null; 
+
+  // ===== Utility functions =====
+  window.pretty = function (obj) {
+    if (typeof obj === 'string') return obj;
+    return JSON.stringify(obj, null, 2);
+  };
+
+  window.showToast = function (icon, title, message = '') {
+    const toast = document.createElement('div');
+    toast.className = 'toast success';
+    toast.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(31, 41, 55, 0.95);
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      z-index: 10000;
+      animation: slideIn 0.3s ease;
+      max-width: 350px;
+    `;
+
+    toast.innerHTML = `
+      <span style="font-size: 1.2rem;">${icon}</span>
+      <div>
+        <strong style="color: white; display: block; margin-bottom: 0.25rem;">${title}</strong>
+        ${message ? `<div style="font-size: 0.9rem; color: var(--gray);">${message}</div>` : ''}
+      </div>
+    `;
+
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.animation = 'slideIn 0.3s ease reverse';
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  };
+
+  // ===== Game Launch Module Integration =====
+  window.GameLaunchModule = (function() {
+    const { apiLaunchGame } = window.PamApi || {};
+    
+    function init() {
+      bindGameLaunch();
+    }
+    
+    function bindGameLaunch() {
+      const form = document.getElementById('formGameLaunch');
+      if (form) {
+        form.addEventListener('submit', handleGameLaunch);
+      }
+    }
+    
+    async function handleGameLaunch(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const gameId = fd.get('gameId');
+      const gameName = fd.get('gameName');
+      const category = fd.get('category') || 'SLOT';
+      const mode = fd.get('mode') || 'real';
+      const language = fd.get('language') || 'en';
+      const device = fd.get('device') || 'desktop';
+      
+      if (!gameId) {
+        showError('launchResult', 'Please enter Game ID.');
+        return;
+      }
+      
+      showLoading('launchResult');
+      
+      const body = { gameName, category, mode, language, device };
+      
+      try {
+        const res = apiLaunchGame ? await apiLaunchGame(gameId, body) : getMockLaunchResponse(gameId, body);
+        currentLaunchData = res; // Store for JSON view
+        displayLaunchResponse(res);
+        
+        if (window.showToast) {
+          window.showToast('🚀', 'Game Launched', 'Game launch successful');
+        }
+      } catch (err) {
+        showError('launchResult', err);
+      }
+    }
+    
+    function getMockLaunchResponse(gameId, params) {
+      // Mock response for testing
+      return {
+        errorCode: 0,
+        errorMessage: "Game launched successfully",
+        playerSessionId: "PS-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9),
+        gameSessionId: "GS-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9),
+        gameId: gameId || 117,
+        category: params.category || 'SLOT',
+        provider: "PlayStudios",
+        currency: "USD",
+        launchParams: {
+          mode: params.mode || 'real',
+          language: params.language || 'en',
+          device: params.device || 'desktop',
+          timestamp: new Date().toISOString(),
+          gameName: params.gameName || 'piratesfortune'
+        }
+      };
+    }
+    
+    function displayLaunchResponse(data) {
+      const container = document.getElementById('launchResult');
+      
+      const html = `
+        <div class="launch-response-card">
+          <div class="launch-response-header">
+            <div class="launch-status-section">
+              <div class="launch-status-icon-wrapper">
+                <div class="launch-status-icon">🚀</div>
+                <div class="launch-status-pulse"></div>
+              </div>
+              <div class="launch-status-text">
+                <h3>Game Launched Successfully</h3>
+                <p>${data.errorMessage || 'Ready to play'}</p>
+              </div>
+            </div>
+            <div class="launch-error-code-badge">
+              <span class="error-code-label">Status Code</span>
+              <span class="error-code-value">${data.errorCode}</span>
+            </div>
+          </div>
+          
+          <div class="launch-response-body">
+            
+            <div class="launch-section">
+              <div class="launch-section-header">
+                <span class="section-icon">🎯</span>
+                <h3>Session Information</h3>
+              </div>
+              
+              <div class="launch-session-grid">
+                <div class="launch-session-card player-session">
+                  <div class="session-card-header">
+                    <div class="session-card-icon">👤</div>
+                    <div class="session-card-title">
+                      <h4>Player Session ID</h4>
+                      <p>Your unique player identifier</p>
+                    </div>
+                  </div>
+                  <div class="session-card-body">
+                    <div class="session-id-display">${data.playerSessionId}</div>
+                    <button class="copy-session-btn" onclick="GameLaunchModule.copyToClipboard('${data.playerSessionId}', this)">
+                      <span class="copy-icon">📋</span>
+                      <span class="copy-text">Copy</span>
+                    </button>
+                  </div>
+                </div>
+                
+                <div class="launch-session-card game-session">
+                  <div class="session-card-header">
+                    <div class="session-card-icon">🎮</div>
+                    <div class="session-card-title">
+                      <h4>Game Session ID</h4>
+                      <p>Active game instance identifier</p>
+                    </div>
+                  </div>
+                  <div class="session-card-body">
+                    <div class="session-id-display">${data.gameSessionId}</div>
+                    <button class="copy-session-btn" onclick="GameLaunchModule.copyToClipboard('${data.gameSessionId}', this)">
+                      <span class="copy-icon">📋</span>
+                      <span class="copy-text">Copy</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="launch-section">
+              <div class="launch-section-header">
+                <span class="section-icon">🎰</span>
+                <h3>Game Information</h3>
+              </div>
+              
+              <div class="launch-info-grid">
+                <div class="launch-info-item">
+                  <div class="info-item-icon">🆔</div>
+                  <div class="info-item-content">
+                    <div class="info-item-label">Game ID</div>
+                    <div class="info-item-value">${data.gameId}</div>
+                  </div>
+                </div>
+                
+                <div class="launch-info-item">
+                  <div class="info-item-icon">📂</div>
+                  <div class="info-item-content">
+                    <div class="info-item-label">Category</div>
+                    <div class="info-item-value">${data.category}</div>
+                  </div>
+                </div>
+                
+                <div class="launch-info-item">
+                  <div class="info-item-icon">🏢</div>
+                  <div class="info-item-content">
+                    <div class="info-item-label">Provider</div>
+                    <div class="info-item-value">${data.provider}</div>
+                  </div>
+                </div>
+                
+                <div class="launch-info-item">
+                  <div class="info-item-icon">💰</div>
+                  <div class="info-item-content">
+                    <div class="info-item-label">Currency</div>
+                    <div class="info-item-value">${data.currency}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            ${data.launchParams && Object.keys(data.launchParams).length > 0 ? `
+            <div class="launch-section">
+              <div class="launch-section-header">
+                <span class="section-icon">⚙️</span>
+                <h3>Launch Parameters</h3>
+              </div>
+              
+              <div class="launch-params-grid">
+                ${Object.entries(data.launchParams).map(([key, value]) => `
+                  <div class="launch-param-item">
+                    <div class="param-key">
+                      <span class="param-bullet">▸</span>
+                      ${key}
+                    </div>
+                    <div class="param-value">${typeof value === 'object' ? JSON.stringify(value) : value}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            ` : ''}
+            
+            <div class="launch-actions">
+              <button class="launch-action-btn primary" onclick="GameLaunchModule.openGame('${data.gameSessionId}')">
+                <span class="btn-icon">▶️</span>
+                <span class="btn-text">Open Game</span>
+                <div class="btn-shine"></div>
+              </button>
+              <button class="launch-action-btn secondary" onclick="GameLaunchModule.showRawJSON()">
+                <span class="btn-icon">{ }</span>
+                <span class="btn-text">View Raw JSON</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      container.innerHTML = html;
+    }
+    
+    function showLoading(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      
+      container.innerHTML = `
+        <div class="launch-loading">
+          <div class="launch-loading-animation">
+            <div class="loading-spinner">
+              <div class="spinner-ring"></div>
+              <div class="spinner-ring"></div>
+              <div class="spinner-ring"></div>
+            </div>
+            <div class="loading-icon">🚀</div>
+          </div>
+          <div class="launch-loading-text">
+            <h3>Launching Game...</h3>
+            <p>Please wait while we prepare your gaming experience</p>
+          </div>
+        </div>
+      `;
+    }
+    
+    function showError(containerId, err) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      
+      const errorMessage = typeof err === 'string' ? err : (err.message || JSON.stringify(err));
+      
+      const html = `
+        <div class="launch-error-card">
+          <div class="launch-error-header">
+            <div class="launch-error-icon-wrapper">
+              <div class="launch-error-icon"></div>
+              <div class="error-pulse"></div>
+            </div>
+            <div class="launch-error-text">
+              <h3>Launch Failed</h3>
+              <p>Unable to launch the game. Please check the details below.</p>
+            </div>
+          </div>
+          <div class="launch-error-body">
+            <div class="error-details">
+              <div class="error-details-header">
+                <span class="error-icon">⚠️</span>
+                <span>Error Details</span>
+              </div>
+              <div class="error-message">${errorMessage}</div>
+            </div>
+            <button class="error-retry-btn" onclick="document.getElementById('formGameLaunch').dispatchEvent(new Event('submit'))">
+              <span class="btn-icon">🔄</span>
+              <span class="btn-text">Try Again</span>
+            </button>
+          </div>
+        </div>
+      `;
+      
+      container.innerHTML = html;
+    }
+    
+    function showRawJSON() {
+      if (!currentLaunchData) {
+        alert('No launch data available. Please launch a game first.');
+        return;
+      }
+      
+      const container = document.getElementById('launchResult');
+      if (!container) return;
+      
+      const formattedJSON = JSON.stringify(currentLaunchData, null, 2);
+      
+      const html = `
+        <div class="launch-response-card">
+          <div class="launch-response-header">
+            <div class="launch-status-section">
+              <div class="launch-status-icon-wrapper">
+                <div class="launch-status-icon">{ }</div>
+                <div class="launch-status-pulse"></div>
+              </div>
+              <div class="launch-status-text">
+                <h3>Raw JSON Response</h3>
+                <p>Complete API response data</p>
+              </div>
+            </div>
+            <div class="launch-error-code-badge">
+              <span class="error-code-label">Status</span>
+              <span class="error-code-value">${currentLaunchData.errorCode}</span>
+            </div>
+          </div>
+          
+          <div class="launch-response-body">
+            <div class="json-display-section">
+              <div class="json-header">
+                <h4><span class="section-icon">📄</span> Complete Response</h4>
+              </div>
+              <pre class="json-content"><code>${formattedJSON}</code></pre>
+            </div>
+            
+            <div class="launch-actions">
+              <button class="launch-action-btn secondary" onclick="GameLaunchModule.showFormattedView()">
+                <span class="btn-icon">✨</span>
+                <span class="btn-text">Back to Formatted View</span>
+              </button>
+              <button class="launch-action-btn secondary" onclick='GameLaunchModule.copyToClipboard(${JSON.stringify(formattedJSON).replace(/'/g, "&#39;")}, this)'>
+                <span class="btn-icon">📋</span>
+                <span class="btn-text">Copy JSON</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      container.innerHTML = html;
+    }
+    
+    function showFormattedView() {
+      if (currentLaunchData) {
+        displayLaunchResponse(currentLaunchData);
+      }
+    }
+    
+    function copyToClipboard(text, button) {
+      navigator.clipboard.writeText(text).then(() => {
+        const copyText = button.querySelector('.copy-text') || button.querySelector('.btn-text');
+        const originalText = copyText.textContent;
+        const copyIcon = button.querySelector('.copy-icon') || button.querySelector('.btn-icon');
+        const originalIcon = copyIcon ? copyIcon.textContent : null;
+        
+        if(copyIcon) copyIcon.textContent = '✅';
+        copyText.textContent = 'Copied!';
+        button.classList.add('copied');
+        
+        setTimeout(() => {
+          if(copyIcon && originalIcon) copyIcon.textContent = originalIcon;
+          copyText.textContent = originalText;
+          button.classList.remove('copied');
+        }, 2000);
+      }).catch(err => {
+        console.error('Failed to copy:', err);
+        alert('Copy failed. Please try again.');
+      });
+    }
+    
+    function openGame(gameSessionId) {
+      console.log('Opening game with session:', gameSessionId);
+      
+      // We rely on currentLaunchData being set by handleGameLaunch
+      if (!currentLaunchData) {
+          alert('Error: Launch data not available. Please launch the game first.');
+          return;
+      }
+      
+      const gameId = currentLaunchData.gameId; 
+      // Safely access nested property
+      const gameName = currentLaunchData.launchParams ? currentLaunchData.launchParams.gameName : 'default'; 
+      const mode = currentLaunchData.launchParams ? currentLaunchData.launchParams.mode : 'real';
+
+      // Pass essential parameters via query string to ingame.html
+      window.open(`ingame.html?session=${gameSessionId}&gameId=${gameId}&gameName=${gameName}&mode=${mode}`, '_blank');
+    }
+    
+    return {
+      init,
+      handleGameLaunch,
+      copyToClipboard,
+      showRawJSON,
+      showFormattedView,
+      openGame
+    };
+  })();
+
+  // ===== Header Manager Integration =====
+  class HeaderManager {
+    constructor() {
+      this.playerInfo = document.getElementById('playerInfo');
+      this.playerAvatar = document.getElementById('playerAvatar');
+      this.playerName = document.getElementById('playerName');
+      this.playerBalance = document.getElementById('playerBalance');
+      this.authUserLabel = document.getElementById('authUserLabel');
+      this.btnSignUp = document.getElementById('btnSignUp');
+      this.btnLogin = document.getElementById('btnLogin');
+      this.btnLogout = document.getElementById('btnLogout');
+      
+      this.init();
+    }
+    
+    init() {
+      // Check initial auth state
+      this.checkAuthState();
+      
+      // Bind events (Sign Up already handled in setupRegistrationModal)
+      this.btnLogin?.addEventListener('click', () => this.showLoginView());
+      this.btnLogout?.addEventListener('click', () => this.handleLogout());
+      
+      // Listen for auth state changes
+      document.addEventListener('authStateChanged', () => this.checkAuthState());
+      document.addEventListener('playerDataUpdated', () => this.updatePlayerInfoFromState());
+    }
+    
+    checkAuthState() {
+      const token = window.PamApi?.state?.accessToken || localStorage.getItem('authToken');
+      if (token) {
+        this.showLoggedInState();
+      } else {
+        this.showLoggedOutState();
+      }
+    }
+    
+    showLoggedInState() {
+      // Hide Sign Up and Login, show player info and logout
+      if (this.btnSignUp) this.btnSignUp.style.display = 'none';
+      if (this.btnLogin) this.btnLogin.style.display = 'none';
+      if (this.btnLogout) this.btnLogout.style.display = 'inline-block';
+      if (this.playerInfo) this.playerInfo.style.display = 'flex';
+      if (this.authUserLabel) {
+        this.authUserLabel.textContent = '';
+        this.authUserLabel.style.display = 'none';
+      }
+      
+      // Fetch and update player data from app state
+      this.updatePlayerInfoFromState();
+    }
+    
+    showLoggedOutState() {
+      // Show Sign Up and Login, hide player info and logout
+      if (this.btnSignUp) this.btnSignUp.style.display = 'inline-block';
+      if (this.btnLogin) this.btnLogin.style.display = 'inline-block';
+      if (this.btnLogout) this.btnLogout.style.display = 'none';
+      if (this.playerInfo) this.playerInfo.style.display = 'none';
+      if (this.authUserLabel) {
+        this.authUserLabel.textContent = '';
+        this.authUserLabel.style.display = 'none';
+      }
+    }
+    
+    updatePlayerInfoFromState() {
+      // Get player data from app state
+      const data = window.PamApi?.state?.loginData;
+      if (!data || !data.wallets || !data.wallets.length) {
+        return;
+      }
+
+      const w = data.wallets[0];
+      const nick = w.nickName || '';
+      const currency = w.currency || '';
+      // Ensure AuthModule is available before calling its method
+      const formattedBalance = window.AuthModule && typeof window.AuthModule.formatCurrency === 'function' 
+                             ? window.AuthModule.formatCurrency(w) 
+                             : `${w.balance} ${currency}`;
+
+      if (this.playerName) {
+        this.playerName.textContent = nick || '';
+      }
+      
+      if (this.playerBalance) {
+        this.playerBalance.textContent = formattedBalance;
+      }
+      
+      if (this.playerAvatar) {
+        this.playerAvatar.textContent = nick ? nick.charAt(0).toUpperCase() : 'P';
+      }
+    }
+    
+    showLoginView() {
+      // Switch to login view using existing app function (showView)
+      showView('view-login');
+    }
+    
+    handleLogout() {
+      // Clear tokens using existing function
+      if (typeof clearTokens === 'function') {
+        clearTokens();
+      } else {
+        // Fallback
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('playerData');
+      }
+      
+      // Update UI
+      this.showLoggedOutState();
+      
+      // Switch to login view
+      this.showLoginView();
+      
+      // Dispatch event for other components
+      document.dispatchEvent(new Event('authStateChanged'));
+      
+      console.log('User logged out successfully');
+    }
+  }
+
+  // ===== Module init =====
+  function initModules() {
+    modules = {
+      auth: window.AuthModule,
+      lobby: window.LobbyModule,
+      overview: window.OverviewModule,
+      profile: window.ProfileModule,
+      limits: window.LimitsModule,
+      wallet: window.WalletModule,
+      history: window.HistoryModule,
+      gamelaunch: window.GameLaunchModule,
+      avatar: window.AvatarModule,
+      security: window.SecurityModule,
+      ui: window.UIModule,
+      registration: window.RegistrationModule
+    };
+
+    Object.values(modules).forEach((module) => {
+      if (module && typeof module.init === 'function') {
+        module.init(state);
+      }
+    });
+  }
+
+  // ===== Navigation =====
+  function bindNav() {
+    document.querySelectorAll('.nav button[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const view = btn.getAttribute('data-view');
+        showView(view);
+      });
+    });
+  }
+
+  function showView(id) {
+    document.querySelectorAll('.view').forEach((v) =>
+      v.classList.remove('active')
+    );
+    document.querySelectorAll('.nav button').forEach((btn) =>
+      btn.classList.remove('tab-active')
+    );
+
+    const button = document.querySelector(`[data-view="${id}"]`);
+    const view = document.getElementById(id);
+
+    if (button) button.classList.add('tab-active');
+    if (view) view.classList.add('active');
+
+    const moduleName = id.replace('view-', '');
+    if (
+      modules[moduleName] &&
+      typeof modules[moduleName].viewActivated === 'function'
+    ) {
+      modules[moduleName].viewActivated();
+    }
+  }
+  window.showView = showView; // Expose showView globally for HeaderManager
+
+  // ===== Player / Auth status (Legacy/Redundant due to HeaderManager) =====
+  function updatePlayerInfo() {
+    // This is largely handled by HeaderManager now via events, but kept for compatibility
+    const container = document.getElementById('playerInfo');
+    const avatar = document.getElementById('playerAvatar');
+    const nameEl = document.getElementById('playerName');
+    const balEl = document.getElementById('playerBalance');
+
+    const data = state.loginData;
+    if (!data || !data.wallets || !data.wallets.length) {
+      if (container) container.style.display = 'none';
+      if (nameEl) nameEl.textContent = '';
+      if (balEl) balEl.textContent = '';
+      if (avatar) avatar.textContent = 'P';
+      return;
+    }
+
+    const w = data.wallets[0];
+    const nick = w.nickName || '';
+    const currency = w.currency || '';
+    const formattedBalance = window.AuthModule.formatCurrency(w);
+
+    if (container) container.style.display = 'flex';
+    if (nameEl) nameEl.textContent = nick || '';
+    if (balEl) balEl.textContent = formattedBalance;
+    if (avatar) avatar.textContent = nick ? nick.charAt(0).toUpperCase() : 'P';
+  }
+
+  function updateAuthStatus() {
+    // This is largely handled by HeaderManager now via events, but kept for compatibility
+    const label = document.getElementById('authUserLabel');
+    const logoutBtn = document.getElementById('btnLogout');
+    const tokenStatus = document.getElementById('tokenStatus');
+
+    if (state.accessToken) {
+      if (label) {
+        label.textContent = '';
+        label.style.display = 'none';
+      }
+      if (logoutBtn) logoutBtn.style.display = 'inline-block';
+      if (tokenStatus) {
+        tokenStatus.textContent = 'Access token available';
+        tokenStatus.classList.remove('status-inactive');
+        tokenStatus.classList.add('status-active');
+      }
+    } else {
+      if (label) {
+        label.textContent = '';
+        label.style.display = 'none';
+      }
+      if (logoutBtn) logoutBtn.style.display = 'none';
+      if (tokenStatus) {
+        tokenStatus.textContent = 'No token';
+        tokenStatus.classList.remove('status-active');
+        tokenStatus.classList.add('status-inactive');
+      }
+    }
+    updatePlayerInfo();
+    
+    // Trigger header manager update
+    document.dispatchEvent(new Event('authStateChanged'));
+    document.dispatchEvent(new Event('playerDataUpdated'));
+  }
+
+  // ===== Global events =====
+  function bindGlobalEvents() {
+    // Demo player info when not logged in - Modified to work with HeaderManager
+    setTimeout(() => {
+      if (!state.accessToken && window.location.href.includes('localhost')) {
+        // Only for demo/testing purposes
+        const playerInfo = document.getElementById('playerInfo');
+        const playerName = document.getElementById('playerName');
+        const playerBalance = document.getElementById('playerBalance');
+
+        if (playerInfo && playerName && playerBalance) {
+          playerInfo.style.display = 'flex';
+          playerName.textContent = 'Demo Player';
+          playerBalance.textContent = '$1,234.56';
+        }
+      }
+    }, 1000);
+  }
+
+  // ===== Registration modal wiring =====
+  function setupRegistrationModal() {
+    const modal = document.getElementById('registrationModal');
+    if (!modal) return;
+
+    const openButtons = [];
+    const btnSignUp = document.getElementById('btnSignUp');
+    const linkFromLogin = document.getElementById('openRegisterFromLogin');
+    const backToLogin = document.getElementById('backToLoginFromModal');
+    const closeBtn = modal.querySelector('.close-modal-btn') || modal.querySelector('.close');
+    const registrationForm = document.getElementById('registrationForm');
+
+    if (btnSignUp) openButtons.push(btnSignUp);
+    if (linkFromLogin) openButtons.push(linkFromLogin);
+
+    function openModal(e) {
+      if (e) e.preventDefault();
+      window.RegistrationModule.openRegistrationModal();
+    }
+
+    function closeModal(e) {
+      if (e) e.preventDefault();
+      window.RegistrationModule.closeRegistrationModal();
+    }
+
+    openButtons.forEach((btn) => {
+      btn.addEventListener('click', openModal);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeModal);
+    }
+
+    // Close when clicking outside the content
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeModal(e);
+      }
+    });
+
+    // Optional: from modal "Log in" link, close modal and show login view
+    if (backToLogin) {
+      backToLogin.addEventListener('click', (e) => {
+        e.preventDefault();
+        closeModal();
+        showView('view-login');
+      });
+    }
+
+    // Handle form submission is already in registration.js
+  }
+
+  // ===== Init =====
+  function init() {
+    loadTokensFromStorage();
+    bindNav();
+    bindGlobalEvents();
+    initModules();
+    
+    // Initialize HeaderManager AFTER other setup
+    const headerManager = new HeaderManager();
+    
+    // Update auth status which will trigger HeaderManager via events
+    updateAuthStatus();
+    setupRegistrationModal();
+
+    // Default view
+    if (!state.accessToken) {
+      showView('view-login');
+    } else {
+      showView('view-lobby');
+    }
+  }
+
+  // Expose to window
+  window.App = {
+    init,
+    showView,
+    updateAuthStatus,
+    updatePlayerInfo,
+    getState: () => state,
+    openRegistrationModal: () => window.RegistrationModule?.openRegistrationModal(),
+    closeRegistrationModal: () => window.RegistrationModule?.closeRegistrationModal()
+  };
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+
+this is app.js
+
+/* Avatar Management Styles */
+.avatar-container {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  margin-bottom: 2rem;
+}
+
+.avatar-display {
+  width: 180px;
+  height: 180px;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  border-radius: 50%;
+  margin: 1.5rem auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4rem;
+  font-weight: bold;
+  border: 6px solid rgba(255, 255, 255, 0.3);
+  box-shadow: var(--shadow-lg), 0 0 30px rgba(var(--primary-rgb, 66, 133, 244), 0.3);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.avatar-display:hover {
+  transform: scale(1.05);
+  box-shadow: var(--shadow-xl), 0 0 40px rgba(var(--primary-rgb, 66, 133, 244), 0.4);
+}
+
+.avatar-display img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.avatar-info {
+  text-align: center;
+  margin-top: 1rem;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-lg);
+}
+
+.avatar-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0.5rem 0;
+  color: var(--text-primary);
+}
+
+.avatar-id {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-family: monospace;
+  background: rgba(0, 0, 0, 0.2);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  margin: 0.25rem 0;
+}
+
+.avatar-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: var(--success);
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  z-index: 2;
+}
+
+/* Avatar Grid */
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.avatar-item {
+  background: var(--card-bg);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 2px solid transparent;
+  position: relative;
+}
+
+.avatar-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+}
+
+.avatar-item.selected {
+  border-color: var(--success);
+  background: rgba(var(--success-rgb, 46, 204, 113), 0.1);
+}
+
+.avatar-item-img {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 0.5rem;
+  border: 3px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 0.2s ease;
+}
+
+.avatar-item:hover .avatar-item-img {
+  border-color: var(--primary);
+}
+
+.avatar-item-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin: 0.25rem 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.avatar-item-id {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-family: monospace;
+}
+
+.avatar-count {
+  display: inline-block;
+  background: var(--primary);
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.875rem;
+  margin-left: 0.5rem;
+}
+
+/* Stats Cards */
+.avatar-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin: 0.5rem 0;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Form Improvements */
+.avatar-form-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.quick-select {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.quick-select h4 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quick-select-buttons {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.quick-avatar-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-avatar-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+}
+
+/* Loading States */
+.avatar-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.avatar-skeleton {
+  background: linear-gradient(90deg, rgba(255,255,255,0.1) 25%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0.1) 75%);
+  background-size: 200% 100%;
+  animation: loading 1.5s infinite;
+  border-radius: var(--radius-md);
+}
+
+@keyframes loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+
+avatar.css
+
+
+window.AvatarModule = (function() {
+  const { apiGetAvatar, apiSelectAvatar } = window.PamApi;
+
+  // Base URL for avatar images
+  const AVATAR_BASE = "https://be.play-studios.ai/api/bo/v1/system/avatars/file/";
+
+  let currentAvatars = [];
+  
+  // Define CSS variable fallbacks for robust inline styling
+  const CSS_FALLBACKS = {
+    '--text-primary': 'white',
+    '--text-secondary': '#a0a0a0',
+    '--bg-tertiary': 'rgba(0, 0, 0, 0.2)',
+    '--border-color': 'rgba(255, 255, 255, 0.1)',
+    '--card-bg': 'rgba(31, 41, 55, 0.8)',
+    '--bg-secondary': 'rgba(31, 41, 55, 0.8)',
+    '--primary-light': 'rgba(124, 58, 237, 0.15)',
+    '--danger': 'red'
+  };
+  
+  const getCssVar = (varName, fallback = 'inherit') => {
+    const rootStyle = getComputedStyle(document.documentElement);
+    return rootStyle.getPropertyValue(varName)?.trim() || CSS_FALLBACKS[varName] || fallback;
+  }
+
+  function init() {
+    bindAvatar();
+    bindSelectAvatar();
+    bindTabNavigation();
+    loadAvatar(); // Auto-load on init
+  }
+
+  function bindAvatar() {
+    const btn = document.getElementById('btnLoadAvatar');
+    if (btn) {
+      btn.addEventListener('click', loadAvatar);
+    }
+  }
+
+  function bindSelectAvatar() {
+    const btn = document.getElementById('btnSelectAvatar');
+    if (btn) {
+      btn.addEventListener('click', handleSelectAvatar);
+    }
+  }
+
+  function bindTabNavigation() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tabId = btn.getAttribute('data-tab');
+        switchTab(tabId);
+      });
+    });
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+    });
+
+    document.querySelectorAll('.tab-pane').forEach(pane => {
+      pane.style.display = 'none';
+    });
+
+    document.getElementById(tabId).style.display = 'block';
+  }
+
+  async function loadAvatar() {
+    const display = document.getElementById('avatarDisplay');
+    const grid = document.getElementById('avatarGrid');
+    const loading = document.getElementById('avatarLoading');
+    const empty = document.getElementById('avatarEmpty');
+    const count = document.getElementById('avatarCount');
+
+    if (loading) loading.style.display = 'flex';
+    if (grid) grid.style.display = 'none';
+    if (empty) empty.style.display = 'none';
+
+    try {
+      const res = await apiGetAvatar();
+
+      // FIX: Target the new dedicated gallery container
+      createDetailedDataView(res, 'avatarApiResultGallery');
+      window.UIModule.createStructuredResponse(res, 'avatarResult');
+
+      // Normalize array
+      let avatars = [];
+      if (Array.isArray(res)) avatars = res;
+      else if (res?.available) avatars = res.available;
+      else if (res?.avatars) avatars = res.avatars;
+      else if (res?.items) avatars = res.items;
+
+      // Attach full image URLs
+      avatars = avatars.map(a => ({
+        ...a,
+        fullUrl: a.imageUrl ? AVATAR_BASE + a.imageUrl : null
+      }));
+
+      currentAvatars = avatars;
+
+      if (count) count.textContent = avatars.length;
+
+      if (!avatars.length) {
+        display.innerHTML = '<div class="avatar-placeholder" style="font-size: 4rem;">👤</div>';
+        loading.style.display = 'none';
+        empty.style.display = 'block';
+        updateCurrentAvatarInfo(null);
+        updateAvatarStats([]);
+        return;
+      }
+
+      const selected = avatars.find(a => a.selected || a.isSelected) || avatars[0];
+
+      updateCurrentAvatarDisplay(selected);
+      updateCurrentAvatarInfo(selected);
+      renderAvatarGrid(avatars, selected);
+      updateQuickSelect(avatars);
+      updateAvatarStats(avatars);
+
+    } catch (err) {
+      // If apiGetAvatar fails, show the error in the default result tabs
+      showError('avatarApiResultGallery', err); 
+      showError('avatarResult', err); 
+      updateCurrentAvatarInfo(null);
+      if (empty) empty.style.display = 'block';
+    } finally {
+      if (loading) loading.style.display = 'none';
+    }
+  }
+
+  // Function to create detailed data view with avatar images gallery
+  function createDetailedDataView(data, containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    try {
+      // Extract avatars from data
+      let avatars = [];
+      if (Array.isArray(data)) avatars = data;
+      else if (data?.avatars) avatars = data.avatars;
+      else if (data?.available) avatars = data.available;
+      else if (data?.items) avatars = data.items;
+
+      // Create the detailed view with two sections
+      container.innerHTML = `
+        <div class="detailed-data-view">
+                    <div class="detailed-header" style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid ${getCssVar('--border-color')};
+          ">
+            <div>
+              <h3 style="margin: 0; color: ${getCssVar('--text-primary')};">Current Avatar</h3>
+              <p style="margin: 5px 0 0 0; color: ${getCssVar('--text-secondary')}; font-size: 14px;">
+                Manage and view all available avatars
+              </p>
+            </div>
+            <div style="
+              background: ${getCssVar('--primary-light')};
+              color: ${getCssVar('--primary')};
+              padding: 6px 12px;
+              border-radius: 20px;
+              font-weight: 600;
+              font-size: 14px;
+            ">
+              ${avatars.length} Avatars Available
+            </div>
+          </div>
+
+                    <div class="avatar-gallery-section">
+            <h4 style="
+              margin: 0 0 15px 0;
+              color: ${getCssVar('--text-primary')};
+              font-size: 16px;
+              display: flex;
+              align-items: center;
+              gap: 8px;
+            ">
+              <span style="
+                background: ${getCssVar('--primary')};
+                color: white;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 12px;
+              ">${avatars.length}</span>
+              Available Avatars Gallery
+            </h4>
+            
+            ${avatars.length > 0 ? `
+              <div class="avatar-gallery-grid" style="
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 16px;
+                max-height: 500px;
+                overflow-y: auto;
+                padding: 10px;
+                background: ${getCssVar('--bg-secondary')};
+                border-radius: 12px;
+                border: 1px solid ${getCssVar('--border-color')};
+              ">
+                ${avatars.map(avatar => {
+                  const isSelected = avatar.selected || avatar.isSelected;
+                  const avatarId = avatar.id || avatar.avatarId || 'N/A';
+                  const cardBorderColor = isSelected ? getCssVar('--primary') : getCssVar('--border-color');
+                  const imageBorderColor = isSelected ? getCssVar('--primary') : '#e0e0e0';
+                  const avatarName = avatar.name || 'Unnamed Avatar';
+
+                  return `
+                    <div class="avatar-gallery-card" style="
+                      display: flex;
+                      flex-direction: column;
+                      align-items: center;
+                      padding: 16px;
+                      background: white;
+                      border-radius: 10px;
+                      border: 2px solid ${cardBorderColor};
+                      text-align: center;
+                      transition: all 0.2s ease;
+                      cursor: pointer;
+                      position: relative;
+                    " 
+                    onclick="window.AvatarModule.selectAvatarFromGrid('${avatarId}')"
+                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.1)';"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none';">
+                    
+                                        ${avatar.imageUrl ? 
+                      `<div style="
+                        width: 80px;
+                        height: 80px;
+                        border-radius: 50%;
+                        overflow: hidden;
+                        margin-bottom: 12px;
+                        border: 3px solid ${imageBorderColor};
+                        background: #f0f0f0; /* Allows image to be seen */
+                      ">
+                        <img src="${AVATAR_BASE + avatar.imageUrl}" 
+                             alt="${avatarName}"
+                             style="
+                               width: 100%;
+                               height: 100%;
+                               object-fit: cover;
+                             "
+                             onerror="this.onerror=null; this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAiIGhlaWdodD0iODAiIHZpZXdCb3g9IjAgMCA4MCA4MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0MCIgY3k9IjQwIiByPSIzOCIgZmlsbD0iI2VlZSIvPHRleHQgeD0iNDAiIHk9IjQ1IiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMjgiIGZpbGw9IiM5OTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj7wn5GoPC90ZXh0Pjwvc3ZnPg==';">
+                      </div>` 
+                      : 
+                      `<div style="
+                        width: 80px;
+                        height: 80px;
+                        border-radius: 50%;
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 32px;
+                        color: white;
+                        margin-bottom: 12px;
+                        border: 3px solid ${imageBorderColor};
+                      ">👤</div>`
+                    }
+                    
+                                        <div style="
+                      font-size: 14px;
+                      font-weight: 600;
+                      margin-bottom: 6px;
+                      color: ${getCssVar('--text-primary')};
+                      white-space: nowrap;
+                      overflow: hidden;
+                      text-overflow: ellipsis;
+                      max-width: 100%;
+                    ">${avatarName}</div>
+                    
+                                        <div style="
+                      font-size: 11px;
+                      color: ${getCssVar('--text-secondary')};
+                      font-family: 'Monaco', 'Courier New', monospace;
+                      background: ${getCssVar('--bg-tertiary')};
+                      padding: 2px 6px;
+                      border-radius: 4px;
+                      margin-bottom: 8px;
+                    ">ID: ${String(avatarId).substring(0, 8) + (String(avatarId).length > 8 ? '...' : '')}</div>
+                    
+                                        ${isSelected ? 
+                      `<div style="
+                        position: absolute;
+                        top: 8px;
+                        right: 8px;
+                        background: ${getCssVar('--primary')};
+                        color: white;
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 12px;
+                        font-weight: bold;
+                      ">✓</div>` 
+                      : ''
+                    }
+                    
+                                        <button style="
+                      margin-top: 8px;
+                      background: ${isSelected ? getCssVar('--primary') : getCssVar('--bg-tertiary')};
+                      color: ${isSelected ? 'white' : getCssVar('--text-primary')};
+                      border: none;
+                      padding: 6px 12px;
+                      border-radius: 6px;
+                      font-size: 12px;
+                      font-weight: 500;
+                      cursor: pointer;
+                      width: 100%;
+                      transition: all 0.2s ease;
+                    "
+                    onclick="window.AvatarModule.quickSelectAvatar('${avatarId}'); event.stopPropagation();">
+                      ${isSelected ? 'Selected' : 'Select'}
+                    </button>
+                    
+                  </div>
+                `}).join('')}
+              </div>
+            ` : `
+              <div style="
+                text-align: center;
+                padding: 40px;
+                background: ${getCssVar('--bg-secondary')};
+                border-radius: 12px;
+                border: 2px dashed ${getCssVar('--border-color')};
+              ">
+                <div style="font-size: 48px; margin-bottom: 16px; color: ${getCssVar('--text-secondary')};">👤</div>
+                <h4 style="margin: 0 0 8px 0; color: ${getCssVar('--text-secondary')};">No Avatars Available</h4>
+                <p style="margin: 0; color: ${getCssVar('--text-secondary')}; font-size: 14px;">
+                  Load avatars to see the gallery
+                </p>
+              </div>
+            `}
+          </div>
+
+                    <div class="data-summary" style="
+            margin-top: 20px;
+            padding: 15px;
+            background: ${getCssVar('--card-bg')};
+            border-radius: 8px;
+            border: 1px solid ${getCssVar('--border-color')};
+          ">
+            <h5 style="margin: 0 0 10px 0; color: ${getCssVar('--text-primary')};">Data Summary</h5>
+            <div style="
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+              gap: 10px;
+            ">
+              <div style="text-align: center;">
+                <div style="font-size: 24px; font-weight: bold; color: ${getCssVar('--primary')};">${avatars.length}</div>
+                <div style="font-size: 12px; color: ${getCssVar('--text-secondary')};">Total Avatars</div>
+              </div>
+              <div style="text-align: center;">
+                <div style="font-size: 24px; font-weight: bold; color: ${getCssVar('--success')};">${avatars.filter(a => a.selected || a.isSelected).length}</div>
+                <div style="font-size: 12px; color: ${getCssVar('--text-secondary')};">Selected</div>
+              </div>
+              <div style="text-align: center;">
+                <div style="font-size: 24px; font-weight: bold; color: ${getCssVar('--info')};">${avatars.filter(a => a.imageUrl).length}</div>
+                <div style="font-size: 12px; color: ${getCssVar('--text-secondary')};">With Images</div>
+              </div>
+              <div style="text-align: center;">
+                <div style="font-size: 24px; font-weight: bold; color: ${getCssVar('--warning')};">${avatars.filter(a => !a.imageUrl).length}</div>
+                <div style="font-size: 12px; color: ${getCssVar('--text-secondary')};">Without Images</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+    } catch (error) {
+      console.error('Error creating detailed data view:', error);
+      // Fallback to raw error display in API Result tab
+      const errorContainer = document.getElementById(containerId);
+      if (errorContainer) {
+        errorContainer.innerHTML = `
+          <div class="error-result" style="color: ${getCssVar('--danger')};">
+            <strong>Rendering Error:</strong> Failed to generate the detailed gallery view. Check Console for details.
+            <pre style="white-space: pre-wrap; word-break: break-all; font-family: monospace;">${error.message || 'Unknown template error.'}</pre>
+          </div>
+        `;
+      }
+    }
+  }
+
+  // Function to update the main avatar display
+  function updateCurrentAvatarDisplay(avatar) {
+    const display = document.getElementById('avatarDisplay');
+    if (!display) return;
+
+    if (avatar && avatar.fullUrl) {
+      display.innerHTML = `
+        <img src="${avatar.fullUrl}"
+             alt="${avatar.name || 'Avatar'}"
+             style="max-width: 100%; height: auto; border-radius: 12px;"
+             onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'avatar-placeholder\\' style=\\'font-size: 4rem;\\'>👤</div>'">
+      `;
+    } else {
+      display.innerHTML = '<div class="avatar-placeholder" style="font-size: 4rem;">👤</div>';
+    }
+  }
+
+  function updateCurrentAvatarInfo(avatar) {
+    const nameEl = document.getElementById('currentAvatarName');
+    const idEl = document.getElementById('currentAvatarId');
+    const metaEl = document.getElementById('currentAvatarMeta');
+    const badge = document.getElementById('currentAvatarBadge');
+
+    if (!avatar) {
+      if (nameEl) nameEl.textContent = 'No Avatar Selected';
+      if (idEl) idEl.textContent = 'ID: ---';
+      if (metaEl) metaEl.innerHTML = '';
+      if (badge) badge.style.display = 'none';
+      return;
+    }
+
+    if (nameEl) nameEl.textContent = avatar.name || 'Unnamed Avatar';
+    if (idEl) idEl.textContent = `ID: ${avatar.id || avatar.avatarId}`;
+
+    if (metaEl) {
+      const meta = [];
+      if (avatar.createdAt) meta.push(`Created: ${new Date(avatar.createdAt).toLocaleDateString()}`);
+      if (avatar.updatedAt) meta.push(`Updated: ${new Date(avatar.updatedAt).toLocaleDateString()}`);
+      metaEl.innerHTML = meta.map(m => `<div class="meta-item">${m}</div>`).join('');
+    }
+
+    if (badge) badge.style.display = 'block';
+  }
+
+  // Function to render the scrollable avatar grid
+  function renderAvatarGrid(avatars, selectedAvatar) {
+    const grid = document.getElementById('avatarGrid');
+    const empty = document.getElementById('avatarEmpty');
+
+    if (!avatars.length) {
+      if (grid) grid.style.display = 'none';
+      if (empty) empty.style.display = 'block';
+      return;
+    }
+
+    grid.innerHTML = avatars.map(avatar => {
+      const isSelected = selectedAvatar && selectedAvatar.id === avatar.id;
+      return `
+        <div class="avatar-item ${isSelected ? 'selected' : ''}" 
+             data-avatar-id="${avatar.id}"
+             onclick="window.AvatarModule.selectAvatarFromGrid('${avatar.id}')">
+          ${avatar.fullUrl ?
+            `<img src="${avatar.fullUrl}" class="avatar-item-img" 
+                 onerror="this.onerror=null; this.style.display='none'; this.parentElement.querySelector('.avatar-item-img-fallback').style.display='flex';">` 
+            : ''
+          }
+          ${!avatar.fullUrl ? `<div class="avatar-item-img avatar-item-img-fallback">👤</div>` : ''}
+          <div class="avatar-item-name">${avatar.name}</div>
+          <div class="avatar-item-id">${String(avatar.id).substring(0, 8) + (String(avatar.id).length > 8 ? '...' : '')}</div>
+          ${isSelected ? '<div class="selected-indicator">✓</div>' : ''}
+        </div>
+      `;
+    }).join('');
+
+    grid.style.display = 'grid';
+    if (empty) empty.style.display = 'none';
+  }
+
+  // Function to update quick select buttons
+  function updateQuickSelect(avatars) {
+    const container = document.getElementById('quickSelectButtons');
+    if (!container) return;
+
+    const quick = avatars.slice(0, 4);
+
+    container.innerHTML = quick.map(a => `
+      <button class="quick-avatar-btn" onclick="window.AvatarModule.quickSelectAvatar('${a.id}')">
+        ${a.fullUrl
+          ? `<img src="${a.fullUrl}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;">`
+          : '👤'}
+        ${a.name}
+      </button>
+    `).join('');
+  }
+
+  function updateAvatarStats(avatars) {
+    const stats = document.getElementById('avatarStats');
+    if (!stats) return;
+
+    stats.innerHTML = `
+      <div class="stat-card"><div class="stat-value">${avatars.length}</div> <div class="stat-label">Total</div></div>
+      <div class="stat-card"><div class="stat-value">${avatars.filter(a => a.selected).length}</div> <div class="stat-label">Selected</div></div>
+      <div class="stat-card"><div class="stat-value">${avatars.filter(a => a.fullUrl).length}</div> <div class="stat-label">With Images</div></div>
+      <div class="stat-card"><div class="stat-value">${avatars.filter(a => !a.fullUrl).length}</div> <div class="stat-label">No Image</div></div>
+    `;
+  }
+
+  function selectAvatarFromGrid(avatarId) {
+    const input = document.getElementById('avatarIdInput');
+    if (input) input.value = avatarId;
+
+    const selected = currentAvatars.find(a => a.id === avatarId);
+
+    const nameInput = document.getElementById('nameInput');
+    if (nameInput && selected) nameInput.value = selected.name || '';
+    
+    updateCurrentAvatarDisplay(selected);
+    updateCurrentAvatarInfo(selected);
+  }
+
+  function quickSelectAvatar(avatarId) {
+    selectAvatarFromGrid(avatarId);
+    setTimeout(() => {
+      const btn = document.getElementById('btnSelectAvatar');
+      if (btn) btn.click();
+    }, 500);
+  }
+
+  async function handleSelectAvatar() {
+    const inputAvatarId = document.getElementById('avatarIdInput');
+    const inputName = document.getElementById('nameInput');
+
+    if (!inputAvatarId) return;
+
+    const avatarId = inputAvatarId.value.trim();
+    const name = inputName?.value?.trim();
+    const playerId = window.App?.state?.playerId;
+
+    if (!avatarId) {
+      showError('selectAvatarResult', 'Avatar ID is required');
+      return;
+    }
+
+    const payload = { playerId, avatarId, name };
+
+    try {
+      const res = await apiSelectAvatar(payload);
+
+      window.UIModule.createStructuredResponse(res, 'selectAvatarResult');
+
+      switchTab('selectionResult');
+      await loadAvatar();
+      window.showToast('✅', 'Avatar Selected', 'Avatar updated successfully');
+
+      if (inputName) inputName.value = '';
+    } catch (err) {
+      showError('selectAvatarResult', err);
+      switchTab('selectionResult');
+    }
+  }
+
+  // FIX: Robust Error Display
+  function showError(containerId, err) {
+    const c = document.getElementById(containerId);
+    if (!c) {
+      console.error(`Attempted to show error in missing element: ${containerId}`, err);
+      return;
+    }
+     
+    // Determine the error content
+    let errorContent = 'Unknown Error Occurred. Check Console.';
+    
+    if (typeof err === 'string') {
+        errorContent = err;
+    } else if (err instanceof Error) {
+        errorContent = err.message || err.toString();
+    } else if (window.pretty) {
+        // Use window.pretty if available (assuming it formats JSON/objects)
+        errorContent = window.pretty(err);
+    } else if (typeof err === 'object' && err !== null) {
+        // Fallback to JSON.stringify, prettified
+        errorContent = JSON.stringify(err, null, 2);
+    }
+
+    // Set the inner HTML
+    c.innerHTML = `
+      <div class="error-result">
+        <div style="color: ${getCssVar('--danger', 'red')};"><strong>Error:</strong></div>
+        <pre style="font-family: monospace; white-space: pre-wrap;">${errorContent}</pre>
+      </div>
+    `;
+  }
+
+  return {
+    init,
+    loadAvatar,
+    handleSelectAvatar,
+    selectAvatarFromGrid,
+    quickSelectAvatar,
+    createDetailedDataView
+  };
+})();
+
+
+avatar.js
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Play-Studios.ai – Player Portal Tester</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* Core styles that remain in HTML */
+    :root {
+      --primary: #7c3aed;
+      --primary-dark: #5b21b6;
+      --secondary: #10b981;
+      --accent: #f59e0b;
+      --dark: #1f2937;
+      --darker: #111827;
+      --light: #f9fafb;
+      --gray: #6b7280;
+      --gray-light: #e5e7eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --border-radius: 12px;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+ 
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+ 
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, var(--darker) 0%, var(--dark) 100%);
+      color: var(--light);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+ 
+    /* Header and Navigation styles */
+    .topbar {
+      background: #000;
+      padding: 0 3rem;
+      height: 64px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      justify-items: stretch;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      border-bottom: none;
+      backdrop-filter: none;
+    }
+ 
+    .logo {
+      font-size: 1.4rem;
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(45deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+ 
+    .nav {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 3rem;
+    }
+ 
+    .nav button {
+      background: transparent;
+      border: none;
+      color: #fff;
+      padding: 0;
+      border-radius: 0;
+      cursor: pointer;
+      transition: color 0.2s ease;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+ 
+    .nav button:hover {
+      background: transparent;
+      border-color: transparent;
+      color: #f3f4f6;
+      transform: none;
+    }
+ 
+    .tab-active {
+      position: relative;
+    }
+ 
+    .tab-active::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 3px;
+      background: #a855f7;
+      border-radius: 2px;
+    }
+ 
+    /* Header Right */
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 4.5rem;
+      justify-content: flex-end;
+    }
+ 
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.8);
+      min-width: 180px;
+      justify-content: flex-start;
+      margin-right: -4rem;
+    }
+ 
+  .player-info .avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #4a6cf7;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 12px;
+}
+ .player-meta {
+  display: flex;
+  flex-direction: column;
+}
+ 
+   .player-name {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
+}
+ 
+    .player-balance {
+  font-size: 15px;
+  color: #28a745;
+  font-weight: 600;
+  line-height: 1;
+}
+ 
+    .auth-status {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      white-space: nowrap;
+    }
+ 
+   #authUserLabel {
+  font-size: 12px;
+  color: #888;
+  margin-right: 8px;
+}
+
+    /* Common button styles */
+    button {
+      background: linear-gradient(45deg, var(--primary), var(--primary-dark));
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+ 
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      background: linear-gradient(45deg, var(--primary-dark), var(--primary));
+    }
+ 
+    button.secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+ 
+    button.secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+ 
+    button.small {
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+ 
+    /* Main Content */
+    main {
+      padding: 2rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+ 
+    .view {
+      display: none;
+      animation: fadeIn 0.5s ease;
+    }
+ 
+    .view.active {
+      display: block;
+    }
+ 
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+ 
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 2rem;
+      background: linear-gradient(45deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      position: relative;
+    }
+ 
+    h1::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 0;
+      width: 60px;
+      height: 4px;
+      background: linear-gradient(45deg, var(--primary), var(--accent));
+      border-radius: 2px;
+    }
+ 
+    h2 {
+      font-size: 1.5rem;
+      margin: 1.5rem 0 1rem;
+      color: white;
+    }
+ 
+    h3 {
+      font-size: 1.2rem;
+      margin: 1rem 0;
+      color: var(--gray-light);
+    }
+ 
+    /* Cards */
+    .card {
+      background: rgba(31, 41, 55, 0.8);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+      transition: var(--transition);
+    }
+ 
+    .card:hover {
+      box-shadow: var(--shadow-lg);
+      border-color: rgba(124, 58, 237, 0.3);
+    }
+ 
+    .card-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+ 
+    .card-form.inline {
+      flex-direction: row;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+ 
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+ 
+    /* Forms */
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      color: var(--gray-light);
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+ 
+    input, select, textarea {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: white;
+      font-size: 0.95rem;
+      transition: var(--transition);
+    }
+ 
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+    }
+ 
+    input[type="checkbox"] {
+      width: auto;
+      margin-right: 0.5rem;
+    }
+ 
+    /* Common Components */
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+ 
+    .badge-success {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--success);
+    }
+ 
+    .badge-warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent);
+    }
+ 
+    .badge-info {
+      background: rgba(59, 130, 246, 0.2);
+      color: #3b82f6;
+    }
+ 
+    .badge-purple {
+      background: rgba(124, 58, 237, 0.2);
+      color: var(--primary);
+    }
+ 
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--gray);
+      font-size: 0.9rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      margin-top: 4rem;
+    }
+ 
+    /* Links */
+    a {
+      color: var(--primary);
+      text-decoration: none;
+      transition: var(--transition);
+    }
+ 
+    a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+  .player-info {
+    min-width: auto;
+    max-width: 160px;
+  }
+  
+  .player-meta {
+    min-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  .player-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 768px) {
+  .header-right {
+    gap: 8px;
+  }
+  
+  .auth-status {
+    gap: 6px;
+  }
+  
+  .player-info {
+    padding: 4px 8px;
+  }
+  
+  #authUserLabel {
+    display: none;
+  }
+}
+    /* Registration Modal Styles */
+    .registration-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(5px);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .registration-modal.active {
+      display: flex;
+    }
+
+    .registration-modal-content {
+      background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      animation: slideUp 0.4s ease;
+    }
+
+    @keyframes slideUp {
+      from { 
+        opacity: 0; 
+        transform: translateY(20px) scale(0.95); 
+      }
+      to { 
+        opacity: 1; 
+        transform: translateY(0) scale(1); 
+      }
+    }
+
+    .registration-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.5rem 1.5rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .registration-modal-header h2 {
+      background: linear-gradient(45deg, #7c3aed, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-size: 1.5rem;
+      margin: 0;
+    }
+
+    .close-modal-btn {
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      font-size: 2rem;
+      cursor: pointer;
+      padding: 0;
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: all 0.3s ease;
+    }
+
+    .close-modal-btn:hover {
+      color: white;
+      background: rgba(255, 255, 255, 0.1);
+      transform: rotate(90deg);
+    }
+
+    .registration-modal-body {
+      padding: 1.5rem;
+    }
+
+    /* Form Layout */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Form Group Styles */
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .form-group label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #e5e7eb;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+    }
+
+    .label-icon {
+      font-size: 1rem;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: white;
+      font-size: 0.95rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #7c3aed;
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .form-group input::placeholder {
+      color: #6b7280;
+    }
+
+    /* Checkbox Styles */
+    .checkbox-group {
+      margin-top: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #d1d5db;
+      line-height: 1.4;
+      position: relative;
+      padding-left: 2rem;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      position: absolute;
+      opacity: 0;
+      cursor: pointer;
+      height: 0;
+      width: 0;
+    }
+
+    .checkmark {
+      position: absolute;
+      left: 0;
+      top: 2px;
+      height: 18px;
+      width: 18px;
+      background-color: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      transition: all 0.3s ease;
+    }
+
+    .checkbox-label:hover .checkmark {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .checkbox-label input:checked ~ .checkmark {
+      background-color: #7c3aed;
+      border-color: #7c3aed;
+    }
+
+    .checkmark:after {
+      content: "";
+      position: absolute;
+      display: none;
+    }
+
+    .checkbox-label input:checked ~ .checkmark:after {
+      display: block;
+      left: 5px;
+      top: 1px;
+      width: 5px;
+      height: 10px;
+      border: solid white;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    /* Links */
+    .link {
+      color: #a855f7;
+      text-decoration: none;
+      transition: color 0.3s ease;
+    }
+
+    .link:hover {
+      color: #c084fc;
+      text-decoration: underline;
+    }
+
+    /* Error Messages */
+    .error-message {
+      color: #f87171;
+      font-size: 0.75rem;
+      margin-top: 0.25rem;
+      min-height: 1rem;
+    }
+
+    .password-hints small {
+      color: #9ca3af;
+      font-size: 0.7rem;
+      display: block;
+      margin-top: 0.25rem;
+    }
+
+    /* Button Styles */
+    .form-actions {
+      margin-top: 2rem;
+    }
+
+    .register-btn {
+      width: 100%;
+      background: linear-gradient(45deg, #7c3aed, #5b21b6);
+      color: white;
+      border: none;
+      padding: 1rem 1.5rem;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .register-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(124, 58, 237, 0.3);
+      background: linear-gradient(45deg, #5b21b6, #7c3aed);
+    }
+
+    .register-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-icon {
+      font-size: 1.1rem;
+    }
+
+    /* Login Prompt */
+    .login-prompt {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #9ca3af;
+      font-size: 0.9rem;
+    }
+
+    .login-link {
+      color: #a855f7;
+      text-decoration: none;
+      font-weight: 600;
+      margin-left: 0.25rem;
+    }
+
+    .login-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Message Container */
+    .message-container {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      border-radius: 8px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message-container.success {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #10b981;
+    }
+
+    .message-container.error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+
+    .message-container .message-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .message-container .message-content {
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    /* Loading State */
+    .loading::after {
+      content: '';
+      position: absolute;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: translateY(-50%) rotate(360deg); }
+    }
+
+    /* Sign Up Button in Auth Status */
+    #btnSignUp {
+      background: linear-gradient(45deg, var(--secondary), #0da271);
+    }
+
+    #btnSignUp:hover {
+      background: linear-gradient(45deg, #0da271, var(--secondary));
+    }
+        /* =============================================
+       ENHANCED GAME LAUNCH RESPONSE STYLES
+       ============================================= */
+    /* Launch Result Container */
+    #launchResult {
+      min-height: 100px;
+      border-radius: 16px;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    /* Success Response Card */
+    .launch-response-card {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.05) 0%,
+        rgba(16, 185, 129, 0.02) 50%,
+        rgba(124, 58, 237, 0.02) 100%);
+      border: 2px solid rgba(16, 185, 129, 0.3);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow:
+        0 20px 40px rgba(16, 185, 129, 0.15),
+        0 10px 20px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      animation: slideInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideInUp {
+      from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    /* Header Section */
+    .launch-response-header {
+      background: linear-gradient(135deg,
+        #10b981 0%,
+        #059669 50%,
+        #047857 100%);
+      padding: 2rem 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .launch-response-header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.1) 0%,
+        transparent 100%);
+      pointer-events: none;
+    }
+    .launch-status-section {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      position: relative;
+      z-index: 1;
+    }
+    .launch-status-icon-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .launch-status-icon {
+      font-size: 3.5rem;
+      position: relative;
+      z-index: 2;
+      animation: rocketBounce 2s ease-in-out infinite;
+    }
+    @keyframes rocketBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    .launch-status-pulse {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 60px;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      animation: pulse 2s ease-out infinite;
+      z-index: 1;
+    }
+    @keyframes pulse {
+      0% {
+        transform: translate(-50%, -50%) scale(0.8);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2);
+        opacity: 0;
+      }
+    }
+    .launch-status-text h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    .launch-status-text p {
+      margin: 0.5rem 0 0 0;
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    .launch-error-code-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      padding: 0.75rem 1.5rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      position: relative;
+      z-index: 1;
+    }
+    .error-code-label {
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .error-code-value {
+      color: white;
+      font-size: 1.5rem;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+    /* Body Section */
+    .launch-response-body {
+      padding: 2.5rem;
+      background: rgba(31, 41, 55, 0.4);
+    }
+    /* Section Styles */
+    .launch-section {
+      margin-bottom: 2rem;
+      animation: fadeInSection 0.5s ease forwards;
+      opacity: 0;
+    }
+    .launch-section:nth-child(1) { animation-delay: 0.1s; }
+    .launch-section:nth-child(2) { animation-delay: 0.2s; }
+    .launch-section:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes fadeInSection {
+      to {
+        opacity: 1;
+      }
+    }
+    .launch-section-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid rgba(124, 58, 237, 0.2);
+    }
+    .section-icon {
+      font-size: 1.75rem;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+    }
+    .launch-section-header h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    /* Session Cards Grid */
+    .launch-session-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5rem;
+    }
+    .launch-session-card {
+      background: linear-gradient(135deg,
+        rgba(31, 41, 55, 0.8) 0%,
+        rgba(31, 41, 55, 0.6) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+    .launch-session-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+    }
+    .launch-session-card.player-session::before {
+      background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+    }
+    .launch-session-card.game-session::before {
+      background: linear-gradient(90deg, #a855f7 0%, #7c3aed 100%);
+    }
+    .launch-session-card:hover {
+      transform: translateY(-4px);
+      box-shadow:
+        0 20px 40px rgba(16, 185, 129, 0.2),
+        0 10px 20px rgba(0, 0, 0, 0.15);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+    .session-card-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.5rem 1.5rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .session-card-icon {
+      font-size: 2rem;
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.2) 0%,
+        rgba(16, 185, 129, 0.1) 100%);
+      border-radius: 12px;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .player-session .session-card-icon {
+      background: linear-gradient(135deg,
+        rgba(59, 130, 246, 0.2) 0%,
+        rgba(59, 130, 246, 0.1) 100%);
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+    .game-session .session-card-icon {
+      background: linear-gradient(135deg,
+        rgba(168, 85, 247, 0.2) 0%,
+        rgba(168, 85, 247, 0.1) 100%);
+      border-color: rgba(168, 85, 247, 0.3);
+    }
+    .session-card-title {
+      flex: 1;
+    }
+    .session-card-title h4 {
+      margin: 0;
+      color: #e5e7eb;
+      font-size: 1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .session-card-title p {
+      margin: 0.35rem 0 0 0;
+      color: #9ca3af;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .session-card-body {
+      padding: 1.5rem;
+      position: relative;
+    }
+    .session-id-display {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.1) 0%,
+        rgba(16, 185, 129, 0.05) 100%);
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      font-family: 'Courier New', Monaco, monospace;
+      font-size: 0.85rem;
+      color: #10b981;
+      word-break: break-all;
+      border: 1px dashed rgba(16, 185, 129, 0.3);
+      margin-bottom: 1rem;
+      line-height: 1.6;
+      font-weight: 600;
+    }
+    .player-session .session-id-display {
+      background: linear-gradient(135deg,
+        rgba(59, 130, 246, 0.1) 0%,
+        rgba(59, 130, 246, 0.05) 100%);
+      border-color: rgba(59, 130, 246, 0.3);
+      color: #3b82f6;
+    }
+    .game-session .session-id-display {
+      background: linear-gradient(135deg,
+        rgba(168, 85, 247, 0.1) 0%,
+        rgba(168, 85, 247, 0.05) 100%);
+      border-color: rgba(168, 85, 247, 0.3);
+      color: #a855f7;
+    }
+    .copy-session-btn {
+      width: 100%;
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.15) 0%,
+        rgba(16, 185, 129, 0.1) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #10b981;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .copy-session-btn:hover {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.25) 0%,
+        rgba(16, 185, 129, 0.15) 100%);
+      border-color: rgba(16, 185, 129, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(16, 185, 129, 0.3);
+    }
+    .copy-session-btn.copied {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.4) 0%,
+        rgba(16, 185, 129, 0.3) 100%);
+      color: white;
+      border-color: rgba(16, 185, 129, 0.6);
+    }
+    .copy-icon {
+      font-size: 1.1rem;
+    }
+    /* Info Grid */
+    .launch-info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .launch-info-item {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.08) 0%,
+        rgba(124, 58, 237, 0.04) 100%);
+      border: 1px solid rgba(124, 58, 237, 0.2);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      transition: all 0.3s ease;
+    }
+    .launch-info-item:hover {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.12) 0%,
+        rgba(124, 58, 237, 0.06) 100%);
+      border-color: rgba(124, 58, 237, 0.4);
+      transform: translateX(5px);
+      box-shadow: 0 5px 20px rgba(124, 58, 237, 0.2);
+    }
+    .info-item-icon {
+      font-size: 1.75rem;
+      width: 45px;
+      height: 45px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(124, 58, 237, 0.15);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .info-item-content {
+      flex: 1;
+      min-width: 0;
+    }
+    .info-item-label {
+      color: #9ca3af;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.35rem;
+    }
+    .info-item-value {
+      color: #a855f7;
+      font-size: 1.1rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    /* Launch Parameters Grid */
+    .launch-params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 0.75rem;
+    }
+    .launch-param-item {
+      background: linear-gradient(135deg,
+        rgba(245, 158, 11, 0.08) 0%,
+        rgba(245, 158, 11, 0.04) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.3s ease;
+    }
+    .launch-param-item:hover {
+      background: linear-gradient(135deg,
+        rgba(245, 158, 11, 0.12) 0%,
+        rgba(245, 158, 11, 0.06) 100%);
+      border-color: rgba(245, 158, 11, 0.4);
+      transform: translateX(5px);
+    }
+    .param-key {
+      color: #f59e0b;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .param-bullet {
+      font-size: 1rem;
+      opacity: 0.7;
+    }
+    .param-value {
+      color: #fcd34d;
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-family: 'Courier New', Monaco, monospace;
+      text-align: right;
+    }
+    /* Action Buttons */
+    .launch-actions {
+      display: flex;
+      gap: 1rem;
+      margin-top: 2.5rem;
+      padding-top: 2rem;
+      border-top: 2px solid rgba(255, 255, 255, 0.1);
+    }
+    .launch-action-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 1.25rem 2rem;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .launch-action-btn.primary {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+    }
+    .launch-action-btn.primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(16, 185, 129, 0.4);
+    }
+    .launch-action-btn.secondary {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.15) 0%,
+        rgba(124, 58, 237, 0.1) 100%);
+      color: #a855f7;
+      border: 2px solid rgba(124, 58, 237, 0.3);
+    }
+    .launch-action-btn.secondary:hover {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.25) 0%,
+        rgba(124, 58, 237, 0.15) 100%);
+      border-color: rgba(124, 58, 237, 0.5);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.3);
+    }
+    .btn-icon {
+      font-size: 1.3rem;
+    }
+    .btn-shine {
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(255, 255, 255, 0.3),
+        transparent);
+      transition: left 0.5s ease;
+    }
+    .launch-action-btn.primary:hover .btn-shine {
+      left: 100%;
+    }
+   
+    .launch-error-text h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    .launch-error-text p {
+      margin: 0.5rem 0 0 0;
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    .launch-error-body {
+      padding: 2.5rem;
+    }
+    .error-details {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .error-details-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: #fca5a5;
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .error-icon {
+      font-size: 1.25rem;
+    }
+    .error-message {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1.25rem;
+      border-radius: 8px;
+      font-family: 'Courier New', Monaco, monospace;
+      color: #fca5a5;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-left: 3px solid #ef4444;
+    }
+    .error-retry-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #703eee 0%, #7826dc 100%);
+      color: white;
+      border: none;
+      padding: 1.25rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      transition: all 0.3s ease;
+    }
+    .error-retry-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(239, 68, 68, 0.4);
+    }
+    /* Loading State */
+    .launch-loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5rem 2rem;
+      gap: 2rem;
+    }
+    .launch-loading-animation {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .loading-spinner {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+    .spinner-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 4px solid transparent;
+      border-radius: 50%;
+      animation: spin 2s linear infinite;
+    }
+    .spinner-ring:nth-child(1) {
+      border-top-color: #10b981;
+      animation-duration: 2s;
+    }
+    .spinner-ring:nth-child(2) {
+      border-right-color: #a855f7;
+      animation-duration: 1.5s;
+      animation-direction: reverse;
+    }
+    .spinner-ring:nth-child(3) {
+      border-bottom-color: #f59e0b;
+      animation-duration: 1s;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loading-icon {
+      font-size: 3rem;
+      animation: loadingBounce 1s ease-in-out infinite;
+    }
+    @keyframes loadingBounce {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-20px) rotate(10deg); }
+    }
+    .launch-loading-text {
+      text-align: center;
+    }
+    .launch-loading-text h3 {
+      margin: 0 0 0.5rem 0;
+      color: white;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+    .launch-loading-text p {
+      margin: 0;
+      color: #9ca3af;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    /* Responsive Design for Game Launch */
+    @media (max-width: 768px) {
+      .launch-response-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1.5rem;
+        padding: 1.5rem;
+      }
+      
+      .launch-response-body {
+        padding: 1.5rem;
+      }
+      
+      .launch-session-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .launch-info-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .launch-params-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .launch-actions {
+        flex-direction: column;
+      }
+      
+      .launch-status-icon {
+        font-size: 2.5rem;
+      }
+      
+      .launch-status-text h3 {
+        font-size: 1.35rem;
+      }
+      
+      .error-code-value {
+        font-size: 1.25rem;
+      }
+    }
+    /* Base style for all game-launch dropdowns */
+select[name="mode"],
+select[name="category"],
+select[name="language"],
+select[name="device"] {
+  background-color: #111827;   /* dropdown box bg */
+  color: #e5e7eb;              /* text color */
+  border: 1px solid #4b5563;
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  width: 100%;
+  font-size: 14px;
+  appearance: none;            /* remove default look */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+
+/* Arrow color (for some browsers) */
+select[name="mode"],
+select[name="category"],
+select[name="language"],
+select[name="device"] {
+  background-image: linear-gradient(45deg, transparent 50%, #a855f7 50%),
+                    linear-gradient(135deg, #a855f7 50%, transparent 50%);
+  background-position: calc(100% - 16px) calc(50% - 3px),
+                       calc(100% - 11px) calc(50% - 3px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Open dropdown list (works in most modern browsers) */
+select[name="mode"] option,
+select[name="category"] option,
+select[name="language"] option,
+select[name="device"] option {
+  background-color: #020617;  /* list background */
+  color: #e5e7eb;             /* option text */
+}
+
+  </style>
+ 
+  <!-- Include modular CSS -->
+  <link rel="stylesheet" href="styles/auth.css">
+  <link rel="stylesheet" href="styles/lobby.css">
+  <link rel="stylesheet" href="styles/overview.css">
+  <link rel="stylesheet" href="styles/profile.css">
+  <link rel="stylesheet" href="styles/limits.css">
+  <link rel="stylesheet" href="styles/wallet.css">
+  <link rel="stylesheet" href="styles/history.css">
+  <link rel="stylesheet" href="styles/gamelaunch.css">
+  <link rel="stylesheet" href="styles/avatar.css">
+  <link rel="stylesheet" href="styles/security.css">
+  <link rel="stylesheet" href="styles/registration.css">
+  <link rel="stylesheet" href="styles/ingame.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">Play-Studios.ai</div>
+  <nav class="nav">
+    <button data-view="view-lobby" class="tab-active"> Lobby</button>
+    <button data-view="view-login"> Login</button>
+    <button data-view="view-security"> Security</button>
+    <button data-view="view-overview"> Overview</button>
+    <button data-view="view-profile"> Profile</button>
+    <button data-view="view-limits"> Limits</button>
+    <button data-view="view-wallet"> Wallet</button>
+    <button data-view="view-history"> History</button>
+    <button data-view="view-game-launch"> Game Launch</button>
+    <button data-view="view-avatar"> Avatar</button>
+  </nav>
+  <div class="header-right">
+    <div class="player-info" id="playerInfo" style="display:none">
+      <div class="avatar" id="playerAvatar">P</div>
+      <div class="player-meta">
+        <div class="player-name" id="playerName">Loading...</div>
+        <div class="player-balance" id="playerBalance">$0.00</div>
+      </div>
+    </div>
+    <div class="auth-status">
+      <span id="authUserLabel">Not logged in</span>
+      <button id="btnSignUp" class="secondary small"> Sign Up</button>
+      <button id="btnLogin" class="primary small">Login</button>
+      <button id="btnLogout" class="secondary small" style="display:none">Logout</button>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <!-- Lobby -->
+<section id="view-lobby" class="view active">
+  <h1>Lobby</h1>
+  <p>This view displays games fetched from <code>/api/lobby/info</code> using the current Authorization token.</p>
+  <div class="card">
+    <div class="lobby-header">
+      <h2>Games</h2>
+      <button id="btnLoadLobby">Load Lobby (/api/lobby/info)</button>
+    </div>
+    <div id="lobbyGames" class="lobby-grid"></div>
+    <h3>Last Launch Response</h3>
+    <div id="lobbyLaunchResult">Launch results will appear here</div>
+  </div>
+ 
+  <div class="card">
+    <h2>Quick Links</h2>
+    <p><a href="https://be.play-studios.ai/lobby-play-studios-ai.html" target="_blank">Existing Lobby Page</a></p>
+    <p><a href="https://be.play-studios.ai/pam-dynamic-registration.html" target="_blank">Dynamic Registration Tester</a></p>
+  </div>
+</section>
+ 
+  <!-- Login -->
+  <section id="view-login" class="view">
+  <h1>🔐 Authentication</h1>
+  <div class="grid-2">
+    <div class="card">
+      <h2>Login Form</h2>
+      <form id="formLogin" class="card-form">
+        <label>
+          <span style="display: flex; align-items: center; gap: 0.5rem;"> Username</span>
+          <input type="text" name="username" required placeholder="Enter your username" />
+        </label>
+        <label>
+          <span style="display: flex; align-items: center; gap: 0.5rem;"> Password</span>
+          <input type="password" name="password" required placeholder="Enter your password" />
+        </label>
+        <button type="submit" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+          <span>→</span>
+          Login
+        </button>
+        <div style="text-align: center; margin-top: 1rem;">
+          <p style="color: var(--gray); font-size: 0.9rem;">
+            Don't have an account? 
+            <a href="#" id="openRegisterFromLogin" style="color: var(--primary); text-decoration: none; font-weight: 500;">
+              Sign up here
+            </a>
+          </p>
+        </div>
+      </form>
+    </div>
+ 
+    <div class="card token-card">
+      <!-- Header with Status -->
+      <div class="token-header">
+        <h2> Token Management</h2>
+        <div class="token-status-badge">
+          <span id="tokenStatus" class="status-text">No active token</span>
+        </div>
+      </div>
+ 
+      <!-- Token Information Grid -->
+      <div class="token-grid">
+        <div class="token-info-group">
+          <label>Token Type</label>
+          <div id="tokenTypeValue" class="token-value">N/A</div>
+        </div>
+ 
+        <div class="token-info-group">
+          <label>Expires In</label>
+          <div id="tokenExpiry" class="token-value timer-display">-- : --</div>
+        </div>
+ 
+        <div class="token-info-group">
+          <label>Access Token</label>
+          <div id="accessTokenValue" class="token-value token-value-small">Login to view</div>
+        </div>
+ 
+        <div class="token-info-group">
+          <label>Refresh Token</label>
+          <div id="refreshTokenValue" class="token-value token-value-small">Login to view</div>
+        </div>
+      </div>
+ 
+      <!-- Action Buttons -->
+      <div class="token-actions">
+        <button id="btnRefreshToken" class="btn btn-primary">
+          <span>🔄</span>
+          Refresh Token
+        </button>
+      </div>
+ 
+      <!-- Token Details Section -->
+      <div class="token-details-section">
+        <div class="section-header">
+          <h3>📄 Full Token Details</h3>
+          <button id="btnCopyJSON" class="copy-json-btn" title="Copy JSON">
+            <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            
+            <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span class="copy-text">Copy</span>
+            <span class="copied-text">Copied!</span>
+          </button>
+        </div>
+        
+        <div id="tokenDump" class="data-display">
+          <div class="login-prompt">
+            <span>ℹ️</span>
+            <span>Login to view token details</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+ 
+  <!-- Security -->
+  <section id="view-security" class="view">
+    <h1>🛡️ Security Center</h1>
+   
+    <div class="grid-2">
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Verify Email</h2>
+        <form id="formVerifyEmail" class="card-form">
+          <label>
+            Verification Code
+            <input type="text" name="code" required placeholder="Enter 6-digit code" />
+          </label>
+          <button type="submit" style="background: linear-gradient(45deg, var(--primary), var(--accent));">
+            Verify Email
+          </button>
+        </form>
+      </div>
+ 
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Verify Phone</h2>
+        <form id="formVerifyPhone" class="card-form">
+          <label>
+            Verification Code
+            <input type="text" name="code" required placeholder="Enter SMS code" />
+          </label>
+          <button type="submit" style="background: linear-gradient(45deg, var(--primary), var(--accent));">
+            Verify Phone
+          </button>
+        </form>
+      </div>
+    </div>
+ 
+    <div class="grid-2">
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Forgot Password</h2>
+        <form id="formForgotPassword" class="card-form">
+          <label>
+            Email Address
+            <input type="email" name="email" required placeholder="your@email.com" />
+          </label>
+          <button type="submit" class="secondary">
+            Send Reset Instructions
+          </button>
+        </form>
+      </div>
+ 
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Change Password</h2>
+        <form id="formChangePassword" class="card-form">
+          <label>
+            Current Password
+            <input type="password" name="oldPassword" required />
+          </label>
+          <label>
+            New Password
+            <input type="password" name="newPassword" required />
+          </label>
+          <label>
+            Confirm New Password
+            <input type="password" name="confirmPassword" required />
+          </label>
+          <button type="submit">
+            Update Password
+          </button>
+        </form>
+      </div>
+    </div>
+ 
+    <div class="card">
+      <h3> Security Logs</h3>
+      <div id="securityResult">Security operations will appear here</div>
+    </div>
+  </section>
+ 
+  <!-- Overview -->
+  <section id="view-overview" class="view">
+    <h1>📊 Player Overview</h1>
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+          <h2>Player Statistics</h2>
+          <p style="color: var(--gray);">Comprehensive player data and analytics</p>
+        </div>
+        <button id="btnLoadOverview" style="display: flex; align-items: center; gap: 0.5rem;">
+          <span>📈</span>
+          Load Overview
+        </button>
+      </div>
+      <div id="overviewResult">Click "Load Overview" to fetch player data</div>
+    </div>
+  </section>
+ 
+  <!-- Profile -->
+  <section id="view-profile" class="view">
+  <h1>👤 Profile Management</h1>
+ 
+  <!-- ========================= -->
+  <!--      PROFILE DASHBOARD    -->
+  <!-- ========================= -->
+  <div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+      <h2>Profile Dashboard</h2>
+      <button id="btnLoadProfile" class="secondary" style="display: flex; align-items: center; gap: 0.5rem;">
+        <span>🔄</span>
+        Refresh Profile
+      </button>
+    </div>
+ 
+    <div id="profileResult">
+      <div style="text-align: center; padding: 3rem; color: var(--gray);">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">👤</div>
+        <h3 style="color: white; margin-bottom: 0.5rem;">Profile Dashboard</h3>
+        <p>Load your profile to view account details, preferences, and statistics.</p>
+ 
+        <div style="display: inline-flex; gap: 0.5rem; margin-top: 1rem;">
+          <div style="padding: 0.5rem 1rem; background: rgba(124, 58, 237, 0.1); border-radius: 6px;">
+            <div style="font-size: 0.8rem; color: var(--gray);">Data Points</div>
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.25rem;">
+              <span class="badge badge-purple">Identity</span>
+              <span class="badge badge-info">Contact</span>
+              <span class="badge badge-success">Preferences</span>
+              <span class="badge badge-warning">Timeline</span>
+            </div>
+          </div>
+        </div>
+ 
+      </div>
+    </div>
+  </div>
+ 
+ 
+  <!-- ========================= -->
+  <!--        EDIT PROFILE       -->
+  <!-- ========================= -->
+  <div class="card" style="margin-top: 2rem;">
+    <h2 style="display: flex; align-items: center; gap: 0.5rem;">
+      <span>✏️</span>
+      Edit Profile
+    </h2>
+ 
+    <form id="formProfile" class="card-form">
+ 
+      <label>
+        Display Name
+        <input type="text" name="displayName" placeholder="Enter your display name"
+               style="background: rgba(255,255,255,0.07); border: 1px solid rgba(124, 58, 237, 0.3);" />
+      </label>
+ 
+      <label>
+        Language
+        <select name="language"
+                style="background: rgba(255,255,255,0.07); border: 1px solid rgba(124, 58, 237, 0.3);">
+          <option value="en">🇺🇸 English</option>
+          <option value="de">🇩🇪 German</option>
+          <option value="es">🇪🇸 Spanish</option>
+          <option value="fr">🇫🇷 French</option>
+        </select>
+      </label>
+ 
+      <label style="flex-direction: row; align-items: center; padding: 0.5rem; background: rgba(255,255,255,0.05); border-radius: 6px;">
+        <input type="checkbox" name="marketingOptIn" style="margin-right: 0.75rem;" />
+        <div>
+          <div style="font-weight: 500;">Receive marketing emails</div>
+          <div style="font-size: 0.85rem; color: var(--gray);">Get updates on promotions and new games</div>
+        </div>
+      </label>
+ 
+      <button type="submit"
+              style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 1rem;">
+        <span>💾</span>
+        Save Changes
+      </button>
+    </form>
+ 
+    <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.1);">
+      <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--gray-light);">Quick Tips</h3>
+ 
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+ 
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(124, 58, 237, 0.2);
+                      display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">1</div>
+          <span style="font-size: 0.9rem;">Complete KYC for full account access</span>
+        </div>
+ 
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(124, 58, 237, 0.2);
+                      display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">2</div>
+          <span style="font-size: 0.9rem;">Verify email for security notifications</span>
+        </div>
+ 
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(124, 58, 237, 0.2);
+                      display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">3</div>
+          <span style="font-size: 0.9rem;">Play more games to increase VIP tier</span>
+        </div>
+ 
+      </div>
+    </div>
+  </div>
+ 
+</section>
+ 
+  <!-- Limits -->
+  <section id="view-limits" class="view">
+    <h1>⚡ Player Limits</h1>
+   
+    <div class="grid-2">
+      <div class="card">
+        <h2>Set Limits</h2>
+        <form id="formLimits" class="card-form">
+          <label>
+            Daily Deposit Limit ($)
+            <input type="number" name="dailyDepositLimit" step="0.01" placeholder="0.00" />
+          </label>
+          <label>
+            Daily Loss Limit ($)
+            <input type="number" name="dailyLossLimit" step="0.01" placeholder="0.00" />
+          </label>
+          <label>
+            Session Timeout (minutes)
+            <input type="number" name="sessionTimeoutMinutes" placeholder="30" />
+          </label>
+          <label>
+            Cool-off Until
+            <input type="text" name="cooloffUntil" placeholder="2025-12-31T23:59:59Z" />
+          </label>
+          <button type="submit">
+            Save Limits
+          </button>
+        </form>
+      </div>
+ 
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h2>Current Limits</h2>
+          <button id="btnLoadLimits" class="secondary small">
+            🔄 Load
+          </button>
+        </div>
+        <div id="limitsResult">Limit data will appear here</div>
+      </div>
+    </div>
+ 
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2>📋 KYC Status</h2>
+        <button id="btnLoadKyc" class="secondary">
+          Check KYC Status
+        </button>
+      </div>
+      <div id="kycResult">KYC information will appear here</div>
+    </div>
+  </section>
+ 
+  <!-- Wallet -->
+<section id="view-wallet" class="view">
+  <div class="view-header">
+    <h1 class="view-title">
+      <span class="icon">💰</span>
+      Wallet Management
+    </h1>
+    <p class="view-subtitle">Manage your balances and transaction history</p>
+  </div>
+  
+  <div class="wallet-container">
+    <!-- Balances Card -->
+    <div class="wallet-card">
+      <div class="wallet-card-header">
+        <div class="wallet-card-title">
+          <h2>
+            <span class="card-icon">💎</span>
+            Wallet Balances
+          </h2>
+          <div class="wallet-card-actions">
+            <button id="btnLoadBalances" class="wallet-btn primary">
+              <span class="btn-icon">🔄</span>
+              Refresh All
+            </button>
+          </div>
+        </div>
+        <p class="wallet-card-description">
+          View and manage your current balances across all wallets
+        </p>
+      </div>
+      
+      <div class="wallet-card-content">
+        <div id="balancesResult" class="balances-container">
+          <div class="empty-state">
+            <div class="empty-state-icon">💼</div>
+            <h3>No Balances Loaded</h3>
+            <p>Click "Refresh All" to load your wallet balances</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Transactions Card -->
+    <div class="wallet-card">
+      <div class="wallet-card-header">
+        <div class="wallet-card-title">
+          <h2>
+            <span class="card-icon">📊</span>
+            Transaction History
+          </h2>
+        </div>
+        <p class="wallet-card-description">
+          View your transaction history and filter by date or type
+        </p>
+      </div>
+      
+      <div class="wallet-card-content">
+        <div class="transaction-filters">
+          <form id="formTransactions" class="transaction-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">
+                  <span class="label-icon"></span>
+                  Page
+                </label>
+                <div class="input-with-controls">
+                  <button type="button" class="input-control dec" data-action="decrease">−</button>
+                  <input 
+                    type="number" 
+                    name="page" 
+                    value="0" 
+                    min="0" 
+                    class="form-input number-input"
+                    placeholder="Page number"
+                  />
+                  <button type="button" class="input-control inc" data-action="increase">+</button>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label class="form-label">
+                  <span class="label-icon"></span>
+                  Page Size
+                </label>
+                <div class="input-with-controls">
+                  <button type="button" class="input-control dec" data-action="decrease">−</button>
+                  <input 
+                    type="number" 
+                    name="size" 
+                    value="20" 
+                    min="1" 
+                    max="100" 
+                    class="form-input number-input"
+                    placeholder="Items per page"
+                  />
+                  <button type="button" class="input-control inc" data-action="increase">+</button>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="wallet-btn primary submit-btn">
+                  <span class="btn-icon">🔍</span>
+                  Load Transactions
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+        
+        <div id="transactionsResult" class="transactions-container">
+          <div class="empty-state">
+            <div class="empty-state-icon"></div>
+            <h3>No Transactions Loaded</h3>
+            <p>Enter parameters and click "Load Transactions" to view your history</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+ 
+  <!-- History -->
+  <section id="view-history" class="view">
+    <h1>📜 Game History</h1>
+   
+    <div class="grid-2">
+      <div class="card">
+        <h2> Recent Sessions</h2>
+        <form id="formRecentSessions" class="card-form">
+          <label>
+            Limit
+            <input type="number" name="limit" value="10" min="1" max="100" />
+          </label>
+          <button type="submit">
+            Load Recent
+          </button>
+        </form>
+        <div id="recentSessionsResult">Recent sessions will appear here</div>
+      </div>
+ 
+      <div class="card">
+        <h2> All Sessions</h2>
+        <form id="formAllSessions" class="card-form">
+          <label>
+            Page
+            <input type="number" name="page" value="0" min="0" />
+          </label>
+          <label>
+            Size
+            <input type="number" name="size" value="20" min="1" max="100" />
+          </label>
+          <label>
+            Game Type
+            <select name="gameType">
+              <option value="CRASH">CRASH</option>
+              <option value="SLOT">SLOT</option>
+              <option value="TABLE">TABLE</option>
+            </select>
+          </label>
+          <button type="submit">
+            Load Sessions
+          </button>
+        </form>
+        <div id="allSessionsResult">All sessions will appear here</div>
+      </div>
+    </div>
+ 
+    <div class="grid-2">
+      <div class="card">
+        <h2> Session Details</h2>
+        <form id="formSessionDetails" class="card-form">
+          <label>
+            Session ID
+            <input type="text" name="sessionId" placeholder="Enter session ID" required />
+          </label>
+          <button type="submit">
+            Load Details
+          </button>
+        </form>
+        <div id="sessionDetailsResult">Session details will appear here</div>
+      </div>
+ 
+      <div class="card">
+        <h2> Session Rounds</h2>
+        <form id="formSessionRounds" class="card-form">
+          <label>
+            Session ID
+            <input type="text" name="sessionId" placeholder="Enter session ID" required />
+          </label>
+          <div style="display: flex; gap: 1rem;">
+            <label style="flex: 1;">
+              Page
+              <input type="number" name="page" value="0" min="0" />
+            </label>
+            <label style="flex: 1;">
+              Size
+              <input type="number" name="size" value="20" min="1" max="200" />
+            </label>
+          </div>
+          <button type="submit">
+            Load Rounds
+          </button>
+        </form>
+        <div id="sessionRoundsResult">Session rounds will appear here</div>
+      </div>
+    </div>
+ 
+    <div class="card">
+      <h2> Game History</h2>
+      <form id="formGameHistory" class="card-form inline">
+        <label>
+          Game Code
+          <input type="number" name="gameCode" placeholder="117" required />
+        </label>
+        <label>
+          Page
+          <input type="number" name="page" value="0" min="0" />
+        </label>
+        <label>
+          Size
+          <input type="number" name="size" value="20" min="1" max="100" />
+        </label>
+        <button type="submit">
+          Load History
+        </button>
+      </form>
+      <div id="gameHistoryResult">Game history will appear here</div>
+    </div>
+  </section>
+ 
+  <!-- Game Launch -->
+  <section id="view-game-launch" class="view">
+    <h1>🚀 Game Launch Tester</h1>
+    <div class="card">
+      <h2>Game Configuration</h2>
+      <form id="formGameLaunch" class="card-form">
+        <div class="grid-2" style="gap: 1.5rem;">
+          <label>
+            Game ID
+            <input type="number" name="gameId" placeholder="117" />
+          </label>
+          <label>
+            Game Name
+            <input type="text" name="gameName" placeholder="piratesfortune" />
+          </label>
+          <label>
+            Category
+            <select name="category">
+              <option value="SLOT">SLOT</option>
+              <option value="CRASH">CRASH</option>
+              <option value="TABLE">TABLE</option>
+              <option value="LIVE">LIVE</option>
+            </select>
+          </label>
+          <label>
+            Mode
+            <select name="mode">
+              <option value="real">Real</option>
+              <option value="demo">Demo</option>
+              <option value="fun">Fun</option>
+            </select>
+          </label>
+          <label>
+            Language
+            <select name="language">
+              <option value="en">English</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+            </select>
+          </label>
+          <label>
+            Device
+            <select name="device">
+              <option value="desktop">Desktop</option>
+              <option value="mobile">Mobile</option>
+              <option value="tablet">Tablet</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" style="margin-top: 1.5rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 1.1rem;">
+          <span></span>
+          Launch Game
+        </button>
+      </form>
+     
+      <div style="margin-top: 2rem;">
+        <h3> Launch Results</h3>
+        <div id="launchResult">Launch results will appear here</div>
+      </div>
+    </div>
+  </section>
+ 
+  <!-- Avatar -->
+<section id="view-avatar" class="view">
+  <div class="page-header">
+    <h1>
+      <span class="icon">🖼️</span>
+      Avatar Management
+      <span class="avatar-count" id="avatarCount">0</span>
+    </h1>
+    <p class="page-description">View and manage your avatar collection</p>
+  </div>
+
+  <div class="avatar-container">
+    <div class="card">
+      <div class="card-header">
+        <h2>
+          <span class="icon">👤</span>
+          Current Avatar
+          <span id="currentAvatarBadge" class="avatar-badge">Selected</span>
+        </h2>
+      </div>
+      <div class="card-body" style="text-align: center;">
+        <div class="avatar-display" id="avatarDisplay">
+          <div class="avatar-placeholder" style="font-size: 4rem;">👤</div>
+        </div>
+        <div class="avatar-info">
+          <div class="avatar-name" id="currentAvatarName">No Avatar Selected</div>
+          <div class="avatar-id" id="currentAvatarId">ID: ---</div>
+          <div class="avatar-metadata" id="currentAvatarMeta"></div>
+        </div>
+        <button id="btnLoadAvatar" class="btn btn-primary btn-icon" style="margin-top: 1.5rem;">
+          <span>🔄</span>
+          Refresh Avatar
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2><span class="icon">✨</span> Select New Avatar</h2>
+      </div>
+      <div class="card-body">
+        <form id="formSelectAvatar" class="card-form">
+          <div class="avatar-form-group">
+            <label class="form-label">
+              <span class="icon">🆔</span>
+              Avatar ID
+              <input type="text" id="avatarIdInput" class="form-input" 
+                     placeholder="Enter avatar ID" required />
+              <div class="form-help">Find available IDs below</div>
+            </label>
+
+            <label class="form-label">
+              <span class="icon">📝</span>
+              Avatar Name (Optional)
+              <input type="text" id="nameInput" class="form-input" 
+                     placeholder="Enter display name" />
+            </label>
+          </div>
+
+          <div class="quick-select">
+            <h4><span class="icon">⚡</span> Quick Select</h4>
+            <div class="quick-select-buttons" id="quickSelectButtons">
+              </div>
+          </div>
+
+          <button id="btnSelectAvatar" type="button" class="btn btn-success btn-icon btn-block">
+            <span>✅</span>
+            Select Avatar
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2><span class="icon">📊</span> Detailed Data</h2>
+    </div>
+    <div class="card-body">
+      <div class="data-tabs">
+        <div class="tab-buttons">
+        </div>
+        
+        <div class="tab-content">
+          <div class="tab-pane active" id="rawData">
+            <pre id="avatarResult"><code>Avatar information will appear here</code></pre>
+          </div>
+          <div class="tab-pane" id="apiResponse" style="display: none;">
+            <div id="avatarApiResultGallery">
+                API response details will appear here
+            </div>
+            </div>
+          <div class="tab-pane" id="selectionResult" style="display: none;">
+            <pre id="selectAvatarResult"><code>Selection results will appear here</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+ 
+<footer class="footer">
+  <span>Play-Studios.ai PAM Tester | Professional API Testing Platform</span>
+</footer>
+
+<!-- Registration Modal -->
+<div id="registrationModal" class="registration-modal">
+  <div class="registration-modal-content">
+    <div class="registration-modal-header">
+      <h2>Create Account</h2>
+      <button class="close-modal-btn">&times;</button>
+    </div>
+    <div class="registration-modal-body">
+      <div class="registration-layout">
+        <!-- Left Column: Registration Form -->
+        <div class="registration-form-container">
+          <div id="registrationLoading" style="text-align: center; padding: 2rem; display: none;">
+            <div style="font-size: 2rem; margin-bottom: 1rem;">⏳</div>
+            <p>Loading registration form...</p>
+          </div>
+          
+          <form id="registrationForm">
+            <div id="dynamicFormContainer"></div>
+            
+            <div id="registrationMessage" class="message-container" style="display: none;"></div>
+            
+            <div class="form-actions">
+              <button type="submit" id="btnRegisterSubmit" class="register-btn">
+                <span class="btn-icon"></span>
+                <span class="btn-text">Create Account</span>
+                <div class="btn-shine"></div>
+              </button>
+            </div>
+            
+            <div class="login-prompt">
+              Already have an account? 
+              <a href="#" id="backToLoginFromModal" class="login-link">Log in here</a>
+            </div>
+          </form>
+        </div>
+        
+        <!-- Right Column: Benefits Section -->
+        <div class="benefits-section">
+          <div class="benefits-header">
+            <h3>Benefits of Joining</h3>
+          </div>
+          
+          <ul class="benefits-list">
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Secure Authentication</h4>
+                <p>Industry-standard encryption for your data</p>
+              </div>
+            </li>
+            
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Token-Based Access</h4>
+                <p>Secure API tokens for platform integration</p>
+              </div>
+            </li>
+            
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Automatic Refresh</h4>
+                <p>Seamless token renewal without re-login</p>
+              </div>
+            </li>
+            
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Detailed Analytics</h4>
+                <p>Track your usage and token activity</p>
+              </div>
+            </li>
+          </ul>
+          
+          <div class="benefits-stats">
+            <div class="stat-item">
+              <span class="stat-label">Token Type</span>
+              <span class="stat-number">JWT</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Expires In</span>
+              <span class="stat-number">24 hours</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Access Scope</span>
+              <span class="stat-number">Full API Access</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Refresh Token</span>
+              <span class="stat-number">Auto-generated</span>
+            </div>
+          </div>
+          
+          <div class="benefits-testimonial">
+            <p class="testimonial-text">
+              Your access tokens will be generated immediately after registration.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="modules/ui.js"></script>
+<script src="modules/auth.js"></script>
+<script src="modules/lobby.js"></script>
+<script src="modules/overview.js"></script>
+<script src="modules/profile.js"></script>
+<script src="modules/limits.js"></script>
+<script src="modules/wallet.js"></script>
+<script src="modules/history.js"></script>
+<script src="modules/gamelaunch.js"></script>
+<script src="modules/avatar.js"></script>
+<script src="modules/security.js"></script>
+<script src="modules/registration.js"></script>
+<script src="modules/ingame.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
+
+
+index.html 

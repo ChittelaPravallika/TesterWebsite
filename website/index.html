@@ -1,0 +1,2951 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Play-Studios.ai – Player Portal Tester</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* Core styles that remain in HTML */
+    :root {
+      --primary: #7c3aed;
+      --primary-dark: #5b21b6;
+      --secondary: #10b981;
+      --accent: #f59e0b;
+      --dark: #1f2937;
+      --darker: #111827;
+      --light: #f9fafb;
+      --gray: #6b7280;
+      --gray-light: #e5e7eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --border-radius: 12px;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+ 
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+ 
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, var(--darker) 0%, var(--dark) 100%);
+      color: var(--light);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+ 
+    /* Header and Navigation styles */
+  .topbar {
+  background: #000;
+  padding: 0 3rem;
+  height: 64px;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 2rem; /* Added gap */
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  border-bottom: none;
+  backdrop-filter: none;
+}
+ /* Hamburger Menu Button */
+.hamburger-btn {
+  background: transparent;
+  border: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  z-index: 1001;
+  transition: all 0.3s ease;
+}
+
+.hamburger-btn:hover {
+  transform: scale(1.1);
+}
+
+.hamburger-btn span {
+  display: block;
+  width: 24px;
+  height: 2.5px;
+  background: #fff;
+  border-radius: 2px;
+  transition: all 0.3s ease;
+}
+
+.hamburger-btn:hover span {
+  background: #a855f7;
+}
+
+/* Menu Overlay */
+.menu-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1001;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Sidebar Menu */
+.sidebar-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 280px;
+  height: 100vh;
+  background: linear-gradient(180deg, #1f2937 0%, #111827 100%);
+  border-right: 1px solid rgba(124, 58, 237, 0.3);
+  z-index: 1002;
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
+  overflow-y: auto;
+}
+
+.sidebar.open .sidebar-menu {
+  transform: translateX(0);
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 1.5rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  position: sticky;
+  top: 0;
+  background: #1f2937;
+  z-index: 10;
+}
+
+.sidebar-header h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  background: linear-gradient(45deg, #7c3aed, #a855f7);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0;
+}
+
+.close-btn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 2rem;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  line-height: 1;
+}
+
+.close-btn:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-nav {
+  padding: 1rem 0;
+}
+
+.menu-item-wrapper {
+  margin-bottom: 0.25rem;
+}
+
+.menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.5rem;
+  background: transparent;
+  border: none;
+  color: #e5e7eb;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+  border-left: 3px solid transparent;
+}
+
+.menu-item:hover {
+  background: rgba(124, 58, 237, 0.1);
+  border-left-color: #7c3aed;
+  color: white;
+  transform: none;
+}
+
+.menu-item.active {
+  background: rgba(124, 58, 237, 0.15);
+  border-left-color: #a855f7;
+  color: white;
+}
+
+.menu-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.menu-label {
+  flex: 1;
+}
+
+.menu-arrow {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  transition: transform 0.2s ease;
+}
+
+.submenu {
+  background: rgba(0, 0, 0, 0.2);
+  border-left: 2px solid rgba(124, 58, 237, 0.3);
+  margin-left: 1.5rem;
+  animation: slideDown 0.2s ease;
+}
+/* (Add these rules into your existing CSS — they are minimal and non-destructive) */
+
+/* overlay (only visible when open) */
+.menu-overlay[hidden] { display: none; }
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 1001;
+}
+
+/* Sidebar base - small change to match your theme */
+.sidebar-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 280px;
+  max-width: 85vw;
+  height: 100vh;
+  background: linear-gradient(180deg, #111827 0%, #0f1724 100%);
+  z-index: 1002;
+  transform: translateX(-100%);
+  transition: transform 280ms cubic-bezier(.2,.9,.2,1);
+  box-shadow: 2px 0 24px rgba(0,0,0,0.6);
+  overflow-y: auto;
+  will-change: transform;
+  padding-bottom: 2rem;
+}
+
+/* When visible */
+.sidebar-menu[aria-hidden="false"] {
+  transform: translateX(0);
+}
+
+/* header inside sidebar */
+.sidebar-header { display:flex; align-items:center; justify-content:space-between; padding:20px; border-bottom:1px solid rgba(255,255,255,0.04); }
+.sidebar-header h2 { font-size:1rem; font-weight:800; margin:0; }
+
+/* menu items */
+.sidebar-nav { padding: 8px 0; }
+.menu-item-wrapper { margin-bottom: 4px; }
+.menu-item {
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 18px;
+  background:transparent;
+  border:none;
+  color:#e6edf3;
+  font-weight:600;
+  font-size:0.95rem;
+  text-align:left;
+  cursor:pointer;
+}
+.menu-item:hover { background: rgba(124,58,237,0.06); color: #fff; }
+
+/* submenu style (indented, lighter text) */
+.submenu { margin-left: 10px; padding-left: 8px; border-left: 2px solid rgba(255,255,255,0.02); background:transparent; }
+.submenu-item {
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 18px;
+  color:#cbd5e1;
+  background:transparent;
+  font-weight:500;
+  font-size:0.9rem;
+}
+.submenu-item:hover { color: #fff; background: rgba(124,58,237,0.04); }
+
+/* small arrow rotation when opened */
+.menu-item[data-open="true"] .menu-arrow { transform: rotate(90deg); }
+
+/* hamburger button (keeps existing design) */
+.hamburger-btn { margin-right: 8px; background:transparent; border:none; cursor:pointer; display:inline-flex; flex-direction:column; gap:4px; padding:6px; }
+.hamburger-btn span { display:block; width:22px; height:2.5px; background:#fff; border-radius:2px; transition: transform .18s ease, opacity .18s ease; }
+
+/* accessible focus */
+.hamburger-btn:focus, .menu-item:focus, .submenu-item:focus, .close-btn:focus { outline: 3px solid rgba(124,58,237,0.18); outline-offset:2px; }
+
+/* responsive */
+@media (max-width: 768px) {
+  .sidebar-menu { width: 86vw; }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.submenu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1.5rem 0.75rem 2rem;
+  background: transparent;
+  border: none;
+  color: #d1d5db;
+  font-size: 0.875rem;
+  font-weight: 400;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+  border-left: 2px solid transparent;
+}
+
+.submenu-item:hover {
+  background: rgba(124, 58, 237, 0.1);
+  color: white;
+  border-left-color: #7c3aed;
+  transform: none;
+}
+
+.submenu-icon {
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
+.submenu-label {
+  flex: 1;
+}
+
+/* Responsive adjustments for menu */
+@media (max-width: 768px) {
+  .sidebar-menu {
+    width: 85vw;
+    max-width: 320px;
+  }
+}
+    .logo {
+      font-size: 1.4rem;
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(45deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+ 
+    .nav {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 3rem;
+    }
+ 
+    .nav button {
+      background: transparent;
+      border: none;
+      color: #fff;
+      padding: 0;
+      border-radius: 0;
+      cursor: pointer;
+      transition: color 0.2s ease;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+ 
+    .nav button:hover {
+      background: transparent;
+      border-color: transparent;
+      color: #f3f4f6;
+      transform: none;
+    }
+ 
+    .tab-active {
+      position: relative;
+    }
+ 
+    .tab-active::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 3px;
+      background: #a855f7;
+      border-radius: 2px;
+    }
+ 
+    /* Header Right */
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 4.5rem;
+      justify-content: flex-end;
+    }
+ 
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.8);
+      min-width: 180px;
+      justify-content: flex-start;
+      margin-right: -4rem;
+    }
+ 
+  .player-info .avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #4a6cf7;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 12px;
+}
+ .player-meta {
+  display: flex;
+  flex-direction: column;
+}
+ 
+   .player-name {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
+}
+ 
+    .player-balance {
+  font-size: 15px;
+  color: #28a745;
+  font-weight: 600;
+  line-height: 1;
+}
+ 
+    .auth-status {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      white-space: nowrap;
+    }
+ 
+   #authUserLabel {
+  font-size: 12px;
+  color: #888;
+  margin-right: 8px;
+}
+
+    /* Common button styles */
+    button {
+      background: linear-gradient(45deg, var(--primary), var(--primary-dark));
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+ 
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      background: linear-gradient(45deg, var(--primary-dark), var(--primary));
+    }
+ 
+    button.secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+ 
+    button.secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+ 
+    button.small {
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+ 
+    /* Main Content */
+    main {
+      padding: 2rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+ 
+    .view {
+      display: none;
+      animation: fadeIn 0.5s ease;
+    }
+ 
+    .view.active {
+      display: block;
+    }
+ 
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+ 
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 2rem;
+      background: linear-gradient(45deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      position: relative;
+    }
+ 
+    h1::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 0;
+      width: 60px;
+      height: 4px;
+      background: linear-gradient(45deg, var(--primary), var(--accent));
+      border-radius: 2px;
+    }
+ 
+    h2 {
+      font-size: 1.5rem;
+      margin: 1.5rem 0 1rem;
+      color: white;
+    }
+ 
+    h3 {
+      font-size: 1.2rem;
+      margin: 1rem 0;
+      color: var(--gray-light);
+    }
+ 
+    /* Cards */
+    .card {
+      background: rgba(31, 41, 55, 0.8);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+      transition: var(--transition);
+    }
+ 
+    .card:hover {
+      box-shadow: var(--shadow-lg);
+      border-color: rgba(124, 58, 237, 0.3);
+    }
+ 
+    .card-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+ 
+    .card-form.inline {
+      flex-direction: row;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+ 
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+ 
+    /* Forms */
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      color: var(--gray-light);
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+ 
+    input, select, textarea {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: white;
+      font-size: 0.95rem;
+      transition: var(--transition);
+    }
+ 
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+    }
+ 
+    input[type="checkbox"] {
+      width: auto;
+      margin-right: 0.5rem;
+    }
+ 
+    /* Common Components */
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+ 
+    .badge-success {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--success);
+    }
+ 
+    .badge-warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent);
+    }
+ 
+    .badge-info {
+      background: rgba(59, 130, 246, 0.2);
+      color: #3b82f6;
+    }
+ 
+    .badge-purple {
+      background: rgba(124, 58, 237, 0.2);
+      color: var(--primary);
+    }
+ 
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--gray);
+      font-size: 0.9rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      margin-top: 4rem;
+    }
+ 
+    /* Links */
+    a {
+      color: var(--primary);
+      text-decoration: none;
+      transition: var(--transition);
+    }
+ 
+    a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+  .player-info {
+    min-width: auto;
+    max-width: 160px;
+  }
+  
+  .player-meta {
+    min-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  .player-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 768px) {
+  .header-right {
+    gap: 8px;
+  }
+  
+  .auth-status {
+    gap: 6px;
+  }
+  
+  .player-info {
+    padding: 4px 8px;
+  }
+  
+  #authUserLabel {
+    display: none;
+  }
+}
+    /* Registration Modal Styles */
+    .registration-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(5px);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .registration-modal.active {
+      display: flex;
+    }
+
+    .registration-modal-content {
+      background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      animation: slideUp 0.4s ease;
+    }
+
+    @keyframes slideUp {
+      from { 
+        opacity: 0; 
+        transform: translateY(20px) scale(0.95); 
+      }
+      to { 
+        opacity: 1; 
+        transform: translateY(0) scale(1); 
+      }
+    }
+
+    .registration-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.5rem 1.5rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .registration-modal-header h2 {
+      background: linear-gradient(45deg, #7c3aed, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-size: 1.5rem;
+      margin: 0;
+    }
+
+    .close-modal-btn {
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      font-size: 2rem;
+      cursor: pointer;
+      padding: 0;
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: all 0.3s ease;
+    }
+
+    .close-modal-btn:hover {
+      color: white;
+      background: rgba(255, 255, 255, 0.1);
+      transform: rotate(90deg);
+    }
+
+    .registration-modal-body {
+      padding: 1.5rem;
+    }
+
+    /* Form Layout */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Form Group Styles */
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .form-group label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #e5e7eb;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+    }
+
+    .label-icon {
+      font-size: 1rem;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: white;
+      font-size: 0.95rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #7c3aed;
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .form-group input::placeholder {
+      color: #6b7280;
+    }
+
+    /* Checkbox Styles */
+    .checkbox-group {
+      margin-top: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #d1d5db;
+      line-height: 1.4;
+      position: relative;
+      padding-left: 2rem;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      position: absolute;
+      opacity: 0;
+      cursor: pointer;
+      height: 0;
+      width: 0;
+    }
+
+    .checkmark {
+      position: absolute;
+      left: 0;
+      top: 2px;
+      height: 18px;
+      width: 18px;
+      background-color: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      transition: all 0.3s ease;
+    }
+
+    .checkbox-label:hover .checkmark {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .checkbox-label input:checked ~ .checkmark {
+      background-color: #7c3aed;
+      border-color: #7c3aed;
+    }
+
+    .checkmark:after {
+      content: "";
+      position: absolute;
+      display: none;
+    }
+
+    .checkbox-label input:checked ~ .checkmark:after {
+      display: block;
+      left: 5px;
+      top: 1px;
+      width: 5px;
+      height: 10px;
+      border: solid white;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    /* Links */
+    .link {
+      color: #a855f7;
+      text-decoration: none;
+      transition: color 0.3s ease;
+    }
+
+    .link:hover {
+      color: #c084fc;
+      text-decoration: underline;
+    }
+
+    /* Error Messages */
+    .error-message {
+      color: #f87171;
+      font-size: 0.75rem;
+      margin-top: 0.25rem;
+      min-height: 1rem;
+    }
+
+    .password-hints small {
+      color: #9ca3af;
+      font-size: 0.7rem;
+      display: block;
+      margin-top: 0.25rem;
+    }
+
+    /* Button Styles */
+    .form-actions {
+      margin-top: 2rem;
+    }
+
+    .register-btn {
+      width: 100%;
+      background: linear-gradient(45deg, #7c3aed, #5b21b6);
+      color: white;
+      border: none;
+      padding: 1rem 1.5rem;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .register-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(124, 58, 237, 0.3);
+      background: linear-gradient(45deg, #5b21b6, #7c3aed);
+    }
+
+    .register-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-icon {
+      font-size: 1.1rem;
+    }
+
+    /* Login Prompt */
+    .login-prompt {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #9ca3af;
+      font-size: 0.9rem;
+    }
+
+    .login-link {
+      color: #a855f7;
+      text-decoration: none;
+      font-weight: 600;
+      margin-left: 0.25rem;
+    }
+
+    .login-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Message Container */
+    .message-container {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      border-radius: 8px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message-container.success {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #10b981;
+    }
+
+    .message-container.error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+
+    .message-container .message-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .message-container .message-content {
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    /* Loading State */
+    .loading::after {
+      content: '';
+      position: absolute;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: translateY(-50%) rotate(360deg); }
+    }
+
+    /* Sign Up Button in Auth Status */
+    #btnSignUp {
+      background: linear-gradient(45deg, var(--secondary), #0da271);
+    }
+
+    #btnSignUp:hover {
+      background: linear-gradient(45deg, #0da271, var(--secondary));
+    }
+        /* =============================================
+       ENHANCED GAME LAUNCH RESPONSE STYLES
+       ============================================= */
+    /* Launch Result Container */
+    #launchResult {
+      min-height: 100px;
+      border-radius: 16px;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    /* Success Response Card */
+    .launch-response-card {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.05) 0%,
+        rgba(16, 185, 129, 0.02) 50%,
+        rgba(124, 58, 237, 0.02) 100%);
+      border: 2px solid rgba(16, 185, 129, 0.3);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow:
+        0 20px 40px rgba(16, 185, 129, 0.15),
+        0 10px 20px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      animation: slideInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideInUp {
+      from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    /* Header Section */
+    .launch-response-header {
+      background: linear-gradient(135deg,
+        #10b981 0%,
+        #059669 50%,
+        #047857 100%);
+      padding: 2rem 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .launch-response-header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.1) 0%,
+        transparent 100%);
+      pointer-events: none;
+    }
+    .launch-status-section {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      position: relative;
+      z-index: 1;
+    }
+    .launch-status-icon-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .launch-status-icon {
+      font-size: 3.5rem;
+      position: relative;
+      z-index: 2;
+      animation: rocketBounce 2s ease-in-out infinite;
+    }
+    @keyframes rocketBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    .launch-status-pulse {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 60px;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      animation: pulse 2s ease-out infinite;
+      z-index: 1;
+    }
+    @keyframes pulse {
+      0% {
+        transform: translate(-50%, -50%) scale(0.8);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2);
+        opacity: 0;
+      }
+    }
+    .launch-status-text h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    .launch-status-text p {
+      margin: 0.5rem 0 0 0;
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    .launch-error-code-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      padding: 0.75rem 1.5rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      position: relative;
+      z-index: 1;
+    }
+    .error-code-label {
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .error-code-value {
+      color: white;
+      font-size: 1.5rem;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+    /* Body Section */
+    .launch-response-body {
+      padding: 2.5rem;
+      background: rgba(31, 41, 55, 0.4);
+    }
+    /* Section Styles */
+    .launch-section {
+      margin-bottom: 2rem;
+      animation: fadeInSection 0.5s ease forwards;
+      opacity: 0;
+    }
+    .launch-section:nth-child(1) { animation-delay: 0.1s; }
+    .launch-section:nth-child(2) { animation-delay: 0.2s; }
+    .launch-section:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes fadeInSection {
+      to {
+        opacity: 1;
+      }
+    }
+    .launch-section-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid rgba(124, 58, 237, 0.2);
+    }
+    .section-icon {
+      font-size: 1.75rem;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+    }
+    .launch-section-header h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    /* Session Cards Grid */
+    .launch-session-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5rem;
+    }
+    .launch-session-card {
+      background: linear-gradient(135deg,
+        rgba(31, 41, 55, 0.8) 0%,
+        rgba(31, 41, 55, 0.6) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+    .launch-session-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+    }
+    .launch-session-card.player-session::before {
+      background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+    }
+    .launch-session-card.game-session::before {
+      background: linear-gradient(90deg, #a855f7 0%, #7c3aed 100%);
+    }
+    .launch-session-card:hover {
+      transform: translateY(-4px);
+      box-shadow:
+        0 20px 40px rgba(16, 185, 129, 0.2),
+        0 10px 20px rgba(0, 0, 0, 0.15);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+    .session-card-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.5rem 1.5rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .session-card-icon {
+      font-size: 2rem;
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.2) 0%,
+        rgba(16, 185, 129, 0.1) 100%);
+      border-radius: 12px;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .player-session .session-card-icon {
+      background: linear-gradient(135deg,
+        rgba(59, 130, 246, 0.2) 0%,
+        rgba(59, 130, 246, 0.1) 100%);
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+    .game-session .session-card-icon {
+      background: linear-gradient(135deg,
+        rgba(168, 85, 247, 0.2) 0%,
+        rgba(168, 85, 247, 0.1) 100%);
+      border-color: rgba(168, 85, 247, 0.3);
+    }
+    .session-card-title {
+      flex: 1;
+    }
+    .session-card-title h4 {
+      margin: 0;
+      color: #e5e7eb;
+      font-size: 1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .session-card-title p {
+      margin: 0.35rem 0 0 0;
+      color: #9ca3af;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .session-card-body {
+      padding: 1.5rem;
+      position: relative;
+    }
+    .session-id-display {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.1) 0%,
+        rgba(16, 185, 129, 0.05) 100%);
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      font-family: 'Courier New', Monaco, monospace;
+      font-size: 0.85rem;
+      color: #10b981;
+      word-break: break-all;
+      border: 1px dashed rgba(16, 185, 129, 0.3);
+      margin-bottom: 1rem;
+      line-height: 1.6;
+      font-weight: 600;
+    }
+    .player-session .session-id-display {
+      background: linear-gradient(135deg,
+        rgba(59, 130, 246, 0.1) 0%,
+        rgba(59, 130, 246, 0.05) 100%);
+      border-color: rgba(59, 130, 246, 0.3);
+      color: #3b82f6;
+    }
+    .game-session .session-id-display {
+      background: linear-gradient(135deg,
+        rgba(168, 85, 247, 0.1) 0%,
+        rgba(168, 85, 247, 0.05) 100%);
+      border-color: rgba(168, 85, 247, 0.3);
+      color: #a855f7;
+    }
+    .copy-session-btn {
+      width: 100%;
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.15) 0%,
+        rgba(16, 185, 129, 0.1) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #10b981;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .copy-session-btn:hover {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.25) 0%,
+        rgba(16, 185, 129, 0.15) 100%);
+      border-color: rgba(16, 185, 129, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(16, 185, 129, 0.3);
+    }
+    .copy-session-btn.copied {
+      background: linear-gradient(135deg,
+        rgba(16, 185, 129, 0.4) 0%,
+        rgba(16, 185, 129, 0.3) 100%);
+      color: white;
+      border-color: rgba(16, 185, 129, 0.6);
+    }
+    .copy-icon {
+      font-size: 1.1rem;
+    }
+    /* Info Grid */
+    .launch-info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .launch-info-item {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.08) 0%,
+        rgba(124, 58, 237, 0.04) 100%);
+      border: 1px solid rgba(124, 58, 237, 0.2);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      transition: all 0.3s ease;
+    }
+    .launch-info-item:hover {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.12) 0%,
+        rgba(124, 58, 237, 0.06) 100%);
+      border-color: rgba(124, 58, 237, 0.4);
+      transform: translateX(5px);
+      box-shadow: 0 5px 20px rgba(124, 58, 237, 0.2);
+    }
+    .info-item-icon {
+      font-size: 1.75rem;
+      width: 45px;
+      height: 45px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(124, 58, 237, 0.15);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .info-item-content {
+      flex: 1;
+      min-width: 0;
+    }
+    .info-item-label {
+      color: #9ca3af;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.35rem;
+    }
+    .info-item-value {
+      color: #a855f7;
+      font-size: 1.1rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    /* Launch Parameters Grid */
+    .launch-params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 0.75rem;
+    }
+    .launch-param-item {
+      background: linear-gradient(135deg,
+        rgba(245, 158, 11, 0.08) 0%,
+        rgba(245, 158, 11, 0.04) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.3s ease;
+    }
+    .launch-param-item:hover {
+      background: linear-gradient(135deg,
+        rgba(245, 158, 11, 0.12) 0%,
+        rgba(245, 158, 11, 0.06) 100%);
+      border-color: rgba(245, 158, 11, 0.4);
+      transform: translateX(5px);
+    }
+    .param-key {
+      color: #f59e0b;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .param-bullet {
+      font-size: 1rem;
+      opacity: 0.7;
+    }
+    .param-value {
+      color: #fcd34d;
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-family: 'Courier New', Monaco, monospace;
+      text-align: right;
+    }
+    /* Action Buttons */
+    .launch-actions {
+      display: flex;
+      gap: 1rem;
+      margin-top: 2.5rem;
+      padding-top: 2rem;
+      border-top: 2px solid rgba(255, 255, 255, 0.1);
+    }
+    .launch-action-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 1.25rem 2rem;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .launch-action-btn.primary {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+    }
+    .launch-action-btn.primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(16, 185, 129, 0.4);
+    }
+    .launch-action-btn.secondary {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.15) 0%,
+        rgba(124, 58, 237, 0.1) 100%);
+      color: #a855f7;
+      border: 2px solid rgba(124, 58, 237, 0.3);
+    }
+    .launch-action-btn.secondary:hover {
+      background: linear-gradient(135deg,
+        rgba(124, 58, 237, 0.25) 0%,
+        rgba(124, 58, 237, 0.15) 100%);
+      border-color: rgba(124, 58, 237, 0.5);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.3);
+    }
+    .btn-icon {
+      font-size: 1.3rem;
+    }
+    .btn-shine {
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(255, 255, 255, 0.3),
+        transparent);
+      transition: left 0.5s ease;
+    }
+    .launch-action-btn.primary:hover .btn-shine {
+      left: 100%;
+    }
+   
+    .launch-error-text h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    .launch-error-text p {
+      margin: 0.5rem 0 0 0;
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    .launch-error-body {
+      padding: 2.5rem;
+    }
+    .error-details {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .error-details-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: #fca5a5;
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .error-icon {
+      font-size: 1.25rem;
+    }
+    .error-message {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1.25rem;
+      border-radius: 8px;
+      font-family: 'Courier New', Monaco, monospace;
+      color: #fca5a5;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-left: 3px solid #ef4444;
+    }
+    .error-retry-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #703eee 0%, #7826dc 100%);
+      color: white;
+      border: none;
+      padding: 1.25rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      transition: all 0.3s ease;
+    }
+    .error-retry-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(239, 68, 68, 0.4);
+    }
+    /* Loading State */
+    .launch-loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5rem 2rem;
+      gap: 2rem;
+    }
+    .launch-loading-animation {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .loading-spinner {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+    .spinner-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 4px solid transparent;
+      border-radius: 50%;
+      animation: spin 2s linear infinite;
+    }
+    .spinner-ring:nth-child(1) {
+      border-top-color: #10b981;
+      animation-duration: 2s;
+    }
+    .spinner-ring:nth-child(2) {
+      border-right-color: #a855f7;
+      animation-duration: 1.5s;
+      animation-direction: reverse;
+    }
+    .spinner-ring:nth-child(3) {
+      border-bottom-color: #f59e0b;
+      animation-duration: 1s;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loading-icon {
+      font-size: 3rem;
+      animation: loadingBounce 1s ease-in-out infinite;
+    }
+    @keyframes loadingBounce {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-20px) rotate(10deg); }
+    }
+    .launch-loading-text {
+      text-align: center;
+    }
+    .launch-loading-text h3 {
+      margin: 0 0 0.5rem 0;
+      color: white;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+    .launch-loading-text p {
+      margin: 0;
+      color: #9ca3af;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    /* Responsive Design for Game Launch */
+    @media (max-width: 768px) {
+      .launch-response-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1.5rem;
+        padding: 1.5rem;
+      }
+      
+      .launch-response-body {
+        padding: 1.5rem;
+      }
+      
+      .launch-session-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .launch-info-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .launch-params-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .launch-actions {
+        flex-direction: column;
+      }
+      
+      .launch-status-icon {
+        font-size: 2.5rem;
+      }
+      
+      .launch-status-text h3 {
+        font-size: 1.35rem;
+      }
+      
+      .error-code-value {
+        font-size: 1.25rem;
+      }
+    }
+    /* Base style for all game-launch dropdowns */
+select[name="mode"],
+select[name="category"],
+select[name="language"],
+select[name="device"] {
+  background-color: #111827;   /* dropdown box bg */
+  color: #e5e7eb;              /* text color */
+  border: 1px solid #4b5563;
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  width: 100%;
+  font-size: 14px;
+  appearance: none;            /* remove default look */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+
+/* Arrow color (for some browsers) */
+select[name="mode"],
+select[name="category"],
+select[name="language"],
+select[name="device"] {
+  background-image: linear-gradient(45deg, transparent 50%, #a855f7 50%),
+                    linear-gradient(135deg, #a855f7 50%, transparent 50%);
+  background-position: calc(100% - 16px) calc(50% - 3px),
+                       calc(100% - 11px) calc(50% - 3px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Open dropdown list (works in most modern browsers) */
+select[name="mode"] option,
+select[name="category"] option,
+select[name="language"] option,
+select[name="device"] option {
+  background-color: #020617;  /* list background */
+  color: #e5e7eb;             /* option text */
+}
+
+  </style>
+ 
+  <!-- Include modular CSS -->
+  <link rel="stylesheet" href="styles/auth.css">
+  <link rel="stylesheet" href="styles/lobby.css">
+  <link rel="stylesheet" href="styles/overview.css">
+  <link rel="stylesheet" href="styles/profile.css">
+  <link rel="stylesheet" href="styles/limits.css">
+  <link rel="stylesheet" href="styles/wallet.css">
+  <link rel="stylesheet" href="styles/history.css">
+  <link rel="stylesheet" href="styles/gamelaunch.css">
+  <link rel="stylesheet" href="styles/avatar.css">
+  <link rel="stylesheet" href="styles/security.css">
+  <link rel="stylesheet" href="styles/registration.css">
+  <link rel="stylesheet" href="styles/bonus.css">
+  <link rel="stylesheet" href="styles/ingame.css">
+</head>
+<body>
+<header class="topbar">
+  <!-- Hamburger Menu Button -->
+   <button id="btnMenu" class="hamburger-btn" aria-label="Open menu" aria-expanded="false" aria-controls="appSidebar">
+    <span></span>
+    <span></span>
+    <span></span>
+  </button>
+  
+  <!-- Sidebar Menu -->
+  <div id="sidebar" class="sidebar">
+    <nav class="sidebar-nav">
+      <ul class="sidebar-menu">
+        <li class="menu-item has-children">
+          <span class="menu-item-label">Account</span>
+          <span class="menu-arrow">▶</span>
+          <ul class="submenu">
+            <li><a href="#" data-view="view-overview">Overview</a></li>
+            <li><a href="#" data-view="view-profile">Profile</a></li>
+            <li><a href="#" data-view="view-wallet">Wallet</a></li>
+            <li><a href="#" data-view="view-avatar">Avatar</a></li>
+          </ul>
+        </li>
+        <li class="menu-item" data-view="view-limits"><a href="#">Limits</a></li>
+        <li class="menu-item" data-view="view-lobby"><a href="#">Lobby</a></li>
+        <li class="menu-item" data-view="view-security"><a href="#">Security</a></li>
+        <li class="menu-item" data-view="view-history"><a href="#">History</a></li>
+        <li class="menu-item" data-view="view-game-launch"><a href="#">Game Launch</a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+  </div>
+  <div class="logo">Play-Studios.ai</div>
+
+  <div class="header-right">
+    <div class="player-info" id="playerInfo" style="display:none">
+      <div class="avatar" id="playerAvatar">P</div>
+      <div class="player-meta">
+        <div class="player-name" id="playerName">Loading...</div>
+        <div class="player-balance" id="playerBalance">$0.00</div>
+      </div>
+    </div>
+    <div class="auth-status">
+      <span id="authUserLabel">Not logged in</span>
+      <button id="btnSignUp" class="secondary small"> Sign Up</button>
+      <button id="btnLogin" class="primary small">Login</button>
+      <button id="btnLogout" class="secondary small" style="display:none">Logout</button>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <!-- Lobby -->
+<section id="view-lobby" class="view active">
+  <h1>Lobby</h1>
+  <p>This view displays games fetched from <code>/api/lobby/info</code> using the current Authorization token.</p>
+  <div class="card">
+    <div class="lobby-header">
+      <h2>Games</h2>
+      <button id="btnLoadLobby">Load Lobby (/api/lobby/info)</button>
+    </div>
+    <div id="lobbyGames" class="lobby-grid"></div>
+    <h3>Last Launch Response</h3>
+    <div id="lobbyLaunchResult">Launch results will appear here</div>
+  </div>
+ 
+  <div class="card">
+    <h2>Quick Links</h2>
+    <p><a href="https://be.play-studios.ai/lobby-play-studios-ai.html" target="_blank">Existing Lobby Page</a></p>
+    <p><a href="https://be.play-studios.ai/pam-dynamic-registration.html" target="_blank">Dynamic Registration Tester</a></p>
+  </div>
+</section>
+ 
+  <!-- Login -->
+  <section id="view-login" class="view">
+  <h1>🔐 Authentication</h1>
+  <div class="grid-2">
+    <div class="card">
+      <h2>Login Form</h2>
+      <form id="formLogin" class="card-form">
+        <label>
+          <span style="display: flex; align-items: center; gap: 0.5rem;"> Username</span>
+          <input type="text" name="username" required placeholder="Enter your username" />
+        </label>
+        <label>
+          <span style="display: flex; align-items: center; gap: 0.5rem;"> Password</span>
+          <input type="password" name="password" required placeholder="Enter your password" />
+        </label>
+        <button type="submit" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+          <span>→</span>
+          Login
+        </button>
+        <div style="text-align: center; margin-top: 1rem;">
+          <p style="color: var(--gray); font-size: 0.9rem;">
+            Don't have an account? 
+            <a href="#" id="openRegisterFromLogin" style="color: var(--primary); text-decoration: none; font-weight: 500;">
+              Sign up here
+            </a>
+          </p>
+        </div>
+      </form>
+    </div>
+ 
+    <div class="card token-card">
+      <!-- Header with Status -->
+      <div class="token-header">
+        <h2> Token Management</h2>
+        <div class="token-status-badge">
+          <span id="tokenStatus" class="status-text">No active token</span>
+        </div>
+      </div>
+ 
+      <!-- Token Information Grid -->
+      <div class="token-grid">
+        <div class="token-info-group">
+          <label>Token Type</label>
+          <div id="tokenTypeValue" class="token-value">N/A</div>
+        </div>
+ 
+        <div class="token-info-group">
+          <label>Expires In</label>
+          <div id="tokenExpiry" class="token-value timer-display">-- : --</div>
+        </div>
+ 
+        <div class="token-info-group">
+          <label>Access Token</label>
+          <div id="accessTokenValue" class="token-value token-value-small">Login to view</div>
+        </div>
+ 
+        <div class="token-info-group">
+          <label>Refresh Token</label>
+          <div id="refreshTokenValue" class="token-value token-value-small">Login to view</div>
+        </div>
+      </div>
+ 
+      <!-- Action Buttons -->
+      <div class="token-actions">
+        <button id="btnRefreshToken" class="btn btn-primary">
+          <span>🔄</span>
+          Refresh Token
+        </button>
+      </div>
+ 
+      <!-- Token Details Section -->
+      <div class="token-details-section">
+        <div class="section-header">
+          <h3>📄 Full Token Details</h3>
+          <button id="btnCopyJSON" class="copy-json-btn" title="Copy JSON">
+            <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            
+            <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span class="copy-text">Copy</span>
+            <span class="copied-text">Copied!</span>
+          </button>
+        </div>
+        
+        <div id="tokenDump" class="data-display">
+          <div class="login-prompt">
+            <span>ℹ️</span>
+            <span>Login to view token details</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+ 
+  <!-- Security -->
+  <section id="view-security" class="view">
+    <h1>🛡️ Security Center</h1>
+   
+    <div class="grid-2">
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Verify Email</h2>
+        <form id="formVerifyEmail" class="card-form">
+          <label>
+            Verification Code
+            <input type="text" name="code" required placeholder="Enter 6-digit code" />
+          </label>
+          <button type="submit" style="background: linear-gradient(45deg, var(--primary), var(--accent));">
+            Verify Email
+          </button>
+        </form>
+      </div>
+ 
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Verify Phone</h2>
+        <form id="formVerifyPhone" class="card-form">
+          <label>
+            Verification Code
+            <input type="text" name="code" required placeholder="Enter SMS code" />
+          </label>
+          <button type="submit" style="background: linear-gradient(45deg, var(--primary), var(--accent));">
+            Verify Phone
+          </button>
+        </form>
+      </div>
+    </div>
+ 
+    <div class="grid-2">
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Forgot Password</h2>
+        <form id="formForgotPassword" class="card-form">
+          <label>
+            Email Address
+            <input type="email" name="email" required placeholder="your@email.com" />
+          </label>
+          <button type="submit" class="secondary">
+            Send Reset Instructions
+          </button>
+        </form>
+      </div>
+ 
+      <div class="card">
+        <h2 style="display: flex; align-items: center; gap: 0.5rem;"> Change Password</h2>
+        <form id="formChangePassword" class="card-form">
+          <label>
+            Current Password
+            <input type="password" name="oldPassword" required />
+          </label>
+          <label>
+            New Password
+            <input type="password" name="newPassword" required />
+          </label>
+          <label>
+            Confirm New Password
+            <input type="password" name="confirmPassword" required />
+          </label>
+          <button type="submit">
+            Update Password
+          </button>
+        </form>
+      </div>
+    </div>
+ 
+    <div class="card">
+      <h3> Security Logs</h3>
+      <div id="securityResult">Security operations will appear here</div>
+    </div>
+  </section>
+ 
+  <!-- Overview -->
+  <section id="view-overview" class="view">
+    <h1>📊 Player Overview</h1>
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+          <h2>Player Statistics</h2>
+          <p style="color: var(--gray);">Comprehensive player data and analytics</p>
+        </div>
+        <button id="btnLoadOverview" style="display: flex; align-items: center; gap: 0.5rem;">
+          <span>📈</span>
+          Load Overview
+        </button>
+      </div>
+      <div id="overviewResult">Click "Load Overview" to fetch player data</div>
+    </div>
+  </section>
+ 
+  <!-- Profile -->
+  <section id="view-profile" class="view">
+  <h1>👤 Profile Management</h1>
+ 
+  <!-- ========================= -->
+  <!--      PROFILE DASHBOARD    -->
+  <!-- ========================= -->
+  <div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+      <h2>Profile Dashboard</h2>
+      <button id="btnLoadProfile" class="secondary" style="display: flex; align-items: center; gap: 0.5rem;">
+        <span>🔄</span>
+        Refresh Profile
+      </button>
+    </div>
+ 
+    <div id="profileResult">
+      <div style="text-align: center; padding: 3rem; color: var(--gray);">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">👤</div>
+        <h3 style="color: white; margin-bottom: 0.5rem;">Profile Dashboard</h3>
+        <p>Load your profile to view account details, preferences, and statistics.</p>
+ 
+        <div style="display: inline-flex; gap: 0.5rem; margin-top: 1rem;">
+          <div style="padding: 0.5rem 1rem; background: rgba(124, 58, 237, 0.1); border-radius: 6px;">
+            <div style="font-size: 0.8rem; color: var(--gray);">Data Points</div>
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.25rem;">
+              <span class="badge badge-purple">Identity</span>
+              <span class="badge badge-info">Contact</span>
+              <span class="badge badge-success">Preferences</span>
+              <span class="badge badge-warning">Timeline</span>
+            </div>
+          </div>
+        </div>
+ 
+      </div>
+    </div>
+  </div>
+ 
+ 
+  <!-- ========================= -->
+  <!--        EDIT PROFILE       -->
+  <!-- ========================= -->
+  <div class="card" style="margin-top: 2rem;">
+    <h2 style="display: flex; align-items: center; gap: 0.5rem;">
+      <span>✏️</span>
+      Edit Profile
+    </h2>
+ 
+    <form id="formProfile" class="card-form">
+ 
+      <label>
+        Display Name
+        <input type="text" name="displayName" placeholder="Enter your display name"
+               style="background: rgba(255,255,255,0.07); border: 1px solid rgba(124, 58, 237, 0.3);" />
+      </label>
+ 
+      <label>
+        Language
+        <select name="language"
+                style="background: rgba(255,255,255,0.07); border: 1px solid rgba(124, 58, 237, 0.3);">
+          <option value="en">🇺🇸 English</option>
+          <option value="de">🇩🇪 German</option>
+          <option value="es">🇪🇸 Spanish</option>
+          <option value="fr">🇫🇷 French</option>
+        </select>
+      </label>
+ 
+      <label style="flex-direction: row; align-items: center; padding: 0.5rem; background: rgba(255,255,255,0.05); border-radius: 6px;">
+        <input type="checkbox" name="marketingOptIn" style="margin-right: 0.75rem;" />
+        <div>
+          <div style="font-weight: 500;">Receive marketing emails</div>
+          <div style="font-size: 0.85rem; color: var(--gray);">Get updates on promotions and new games</div>
+        </div>
+      </label>
+ 
+      <button type="submit"
+              style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 1rem;">
+        <span>💾</span>
+        Save Changes
+      </button>
+    </form>
+ 
+    <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.1);">
+      <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--gray-light);">Quick Tips</h3>
+ 
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+ 
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(124, 58, 237, 0.2);
+                      display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">1</div>
+          <span style="font-size: 0.9rem;">Complete KYC for full account access</span>
+        </div>
+ 
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(124, 58, 237, 0.2);
+                      display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">2</div>
+          <span style="font-size: 0.9rem;">Verify email for security notifications</span>
+        </div>
+ 
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(124, 58, 237, 0.2);
+                      display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">3</div>
+          <span style="font-size: 0.9rem;">Play more games to increase VIP tier</span>
+        </div>
+ 
+      </div>
+    </div>
+  </div>
+ 
+</section>
+ 
+  <!-- Limits -->
+  <section id="view-limits" class="view">
+    <h1>⚡ Player Limits</h1>
+   
+    <div class="grid-2">
+      <div class="card">
+        <h2>Set Limits</h2>
+        <form id="formLimits" class="card-form">
+          <label>
+            Daily Deposit Limit ($)
+            <input type="number" name="dailyDepositLimit" step="0.01" placeholder="0.00" />
+          </label>
+          <label>
+            Daily Loss Limit ($)
+            <input type="number" name="dailyLossLimit" step="0.01" placeholder="0.00" />
+          </label>
+          <label>
+            Session Timeout (minutes)
+            <input type="number" name="sessionTimeoutMinutes" placeholder="30" />
+          </label>
+          <label>
+            Cool-off Until
+            <input type="text" name="cooloffUntil" placeholder="2025-12-31T23:59:59Z" />
+          </label>
+          <button type="submit">
+            Save Limits
+          </button>
+        </form>
+      </div>
+ 
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h2>Current Limits</h2>
+          <button id="btnLoadLimits" class="secondary small">
+            🔄 Load
+          </button>
+        </div>
+        <div id="limitsResult">Limit data will appear here</div>
+      </div>
+    </div>
+ 
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2>📋 KYC Status</h2>
+        <button id="btnLoadKyc" class="secondary">
+          Check KYC Status
+        </button>
+      </div>
+      <div id="kycResult">KYC information will appear here</div>
+    </div>
+  </section>
+ 
+  <!-- Wallet -->
+<section id="view-wallet" class="view">
+  <div class="view-header">
+    <h1 class="view-title">
+      <span class="icon">💰</span>
+      Wallet Management
+    </h1>
+    <p class="view-subtitle">Manage your balances and transaction history</p>
+  </div>
+  
+  <div class="wallet-container">
+    <!-- Balances Card -->
+    <div class="wallet-card">
+      <div class="wallet-card-header">
+        <div class="wallet-card-title">
+          <h2>
+            <span class="card-icon">💎</span>
+            Wallet Balances
+          </h2>
+          <div class="wallet-card-actions">
+            <button id="btnLoadBalances" class="wallet-btn primary">
+              <span class="btn-icon">🔄</span>
+              Refresh All
+            </button>
+          </div>
+        </div>
+        <p class="wallet-card-description">
+          View and manage your current balances across all wallets
+        </p>
+      </div>
+      
+      <div class="wallet-card-content">
+        <div id="balancesResult" class="balances-container">
+          <div class="empty-state">
+            <div class="empty-state-icon">💼</div>
+            <h3>No Balances Loaded</h3>
+            <p>Click "Refresh All" to load your wallet balances</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Transactions Card -->
+    <div class="wallet-card">
+      <div class="wallet-card-header">
+        <div class="wallet-card-title">
+          <h2>
+            <span class="card-icon">📊</span>
+            Transaction History
+          </h2>
+        </div>
+        <p class="wallet-card-description">
+          View your transaction history and filter by date or type
+        </p>
+      </div>
+      
+      <div class="wallet-card-content">
+        <div class="transaction-filters">
+          <form id="formTransactions" class="transaction-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">
+                  <span class="label-icon"></span>
+                  Page
+                </label>
+                <div class="input-with-controls">
+                  <button type="button" class="input-control dec" data-action="decrease">−</button>
+                  <input 
+                    type="number" 
+                    name="page" 
+                    value="0" 
+                    min="0" 
+                    class="form-input number-input"
+                    placeholder="Page number"
+                  />
+                  <button type="button" class="input-control inc" data-action="increase">+</button>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label class="form-label">
+                  <span class="label-icon"></span>
+                  Page Size
+                </label>
+                <div class="input-with-controls">
+                  <button type="button" class="input-control dec" data-action="decrease">−</button>
+                  <input 
+                    type="number" 
+                    name="size" 
+                    value="20" 
+                    min="1" 
+                    max="100" 
+                    class="form-input number-input"
+                    placeholder="Items per page"
+                  />
+                  <button type="button" class="input-control inc" data-action="increase">+</button>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="wallet-btn primary submit-btn">
+                  <span class="btn-icon">🔍</span>
+                  Load Transactions
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+        
+        <div id="transactionsResult" class="transactions-container">
+          <div class="empty-state">
+            <div class="empty-state-icon"></div>
+            <h3>No Transactions Loaded</h3>
+            <p>Enter parameters and click "Load Transactions" to view your history</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+ 
+  <!-- History -->
+  <section id="view-history" class="view">
+    <h1>📜 Game History</h1>
+   
+    <div class="grid-2">
+      <div class="card">
+        <h2> Recent Sessions</h2>
+        <form id="formRecentSessions" class="card-form">
+          <label>
+            Limit
+            <input type="number" name="limit" value="10" min="1" max="100" />
+          </label>
+          <button type="submit">
+            Load Recent
+          </button>
+        </form>
+        <div id="recentSessionsResult">Recent sessions will appear here</div>
+      </div>
+ 
+      <div class="card">
+        <h2> All Sessions</h2>
+        <form id="formAllSessions" class="card-form">
+          <label>
+            Page
+            <input type="number" name="page" value="0" min="0" />
+          </label>
+          <label>
+            Size
+            <input type="number" name="size" value="20" min="1" max="100" />
+          </label>
+          <label>
+            Game Type
+            <select name="gameType">
+              <option value="CRASH">CRASH</option>
+              <option value="SLOT">SLOT</option>
+              <option value="TABLE">TABLE</option>
+            </select>
+          </label>
+          <button type="submit">
+            Load Sessions
+          </button>
+        </form>
+        <div id="allSessionsResult">All sessions will appear here</div>
+      </div>
+    </div>
+ 
+    <div class="grid-2">
+      <div class="card">
+        <h2> Session Details</h2>
+        <form id="formSessionDetails" class="card-form">
+          <label>
+            Session ID
+            <input type="text" name="sessionId" placeholder="Enter session ID" required />
+          </label>
+          <button type="submit">
+            Load Details
+          </button>
+        </form>
+        <div id="sessionDetailsResult">Session details will appear here</div>
+      </div>
+ 
+      <div class="card">
+        <h2> Session Rounds</h2>
+        <form id="formSessionRounds" class="card-form">
+          <label>
+            Session ID
+            <input type="text" name="sessionId" placeholder="Enter session ID" required />
+          </label>
+          <div style="display: flex; gap: 1rem;">
+            <label style="flex: 1;">
+              Page
+              <input type="number" name="page" value="0" min="0" />
+            </label>
+            <label style="flex: 1;">
+              Size
+              <input type="number" name="size" value="20" min="1" max="200" />
+            </label>
+          </div>
+          <button type="submit">
+            Load Rounds
+          </button>
+        </form>
+        <div id="sessionRoundsResult">Session rounds will appear here</div>
+      </div>
+    </div>
+ 
+    <div class="card">
+      <h2> Game History</h2>
+      <form id="formGameHistory" class="card-form inline">
+        <label>
+          Game Code
+          <input type="number" name="gameCode" placeholder="117" required />
+        </label>
+        <label>
+          Page
+          <input type="number" name="page" value="0" min="0" />
+        </label>
+        <label>
+          Size
+          <input type="number" name="size" value="20" min="1" max="100" />
+        </label>
+        <button type="submit">
+          Load History
+        </button>
+      </form>
+      <div id="gameHistoryResult">Game history will appear here</div>
+    </div>
+  </section>
+ 
+  <!-- Game Launch -->
+  <section id="view-game-launch" class="view">
+    <h1>🚀 Game Launch Tester</h1>
+    <div class="card">
+      <h2>Game Configuration</h2>
+      <form id="formGameLaunch" class="card-form">
+        <div class="grid-2" style="gap: 1.5rem;">
+          <label>
+            Game ID
+            <input type="number" name="gameId" placeholder="117" />
+          </label>
+          <label>
+            Game Name
+            <input type="text" name="gameName" placeholder="piratesfortune" />
+          </label>
+          <label>
+            Category
+            <select name="category">
+              <option value="SLOT">SLOT</option>
+              <option value="CRASH">CRASH</option>
+              <option value="TABLE">TABLE</option>
+              <option value="LIVE">LIVE</option>
+            </select>
+          </label>
+          <label>
+            Mode
+            <select name="mode">
+              <option value="real">Real</option>
+              <option value="demo">Demo</option>
+              <option value="fun">Fun</option>
+            </select>
+          </label>
+          <label>
+            Language
+            <select name="language">
+              <option value="en">English</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+            </select>
+          </label>
+          <label>
+            Device
+            <select name="device">
+              <option value="desktop">Desktop</option>
+              <option value="mobile">Mobile</option>
+              <option value="tablet">Tablet</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" style="margin-top: 1.5rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 1.1rem;">
+          <span></span>
+          Launch Game
+        </button>
+      </form>
+     
+      <div style="margin-top: 2rem;">
+        <h3> Launch Results</h3>
+        <div id="launchResult">Launch results will appear here</div>
+      </div>
+    </div>
+  </section>
+ 
+  <!-- Avatar -->
+<section id="view-avatar" class="view">
+  <div class="page-header">
+    <h1>
+      <span class="icon">🖼️</span>
+      Avatar Management
+      <span class="avatar-count" id="avatarCount">0</span>
+    </h1>
+    <p class="page-description">View and manage your avatar collection</p>
+  </div>
+
+  <div class="avatar-container">
+    <div class="card">
+      <div class="card-header">
+        <h2>
+          <span class="icon">👤</span>
+          Current Avatar
+          <span id="currentAvatarBadge" class="avatar-badge">Selected</span>
+        </h2>
+      </div>
+      <div class="card-body" style="text-align: center;">
+        <div class="avatar-display" id="avatarDisplay">
+          <div class="avatar-placeholder" style="font-size: 4rem;">👤</div>
+        </div>
+        <div class="avatar-info">
+          <div class="avatar-name" id="currentAvatarName">No Avatar Selected</div>
+          <div class="avatar-id" id="currentAvatarId">ID: ---</div>
+          <div class="avatar-metadata" id="currentAvatarMeta"></div>
+        </div>
+        <button id="btnLoadAvatar" class="btn btn-primary btn-icon" style="margin-top: 1.5rem;">
+          <span>🔄</span>
+          Refresh Avatar
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2><span class="icon">✨</span> Select New Avatar</h2>
+      </div>
+      <div class="card-body">
+        <form id="formSelectAvatar" class="card-form">
+          <div class="avatar-form-group">
+            <label class="form-label">
+              <span class="icon">🆔</span>
+              Avatar ID
+              <input type="text" id="avatarIdInput" class="form-input" 
+                     placeholder="Enter avatar ID" required />
+              <div class="form-help">Find available IDs below</div>
+            </label>
+
+            <label class="form-label">
+              <span class="icon">📝</span>
+              Avatar Name (Optional)
+              <input type="text" id="nameInput" class="form-input" 
+                     placeholder="Enter display name" />
+            </label>
+          </div>
+
+          <div class="quick-select">
+            <h4><span class="icon">⚡</span> Quick Select</h4>
+            <div class="quick-select-buttons" id="quickSelectButtons">
+              </div>
+          </div>
+
+          <button id="btnSelectAvatar" type="button" class="btn btn-success btn-icon btn-block">
+            <span>✅</span>
+            Select Avatar
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2><span class="icon">📊</span> Detailed Data</h2>
+    </div>
+    <div class="card-body">
+      <div class="data-tabs">
+        <div class="tab-buttons">
+        </div>
+        
+        <div class="tab-content">
+          <div class="tab-pane active" id="rawData">
+            <pre id="avatarResult"><code>Avatar information will appear here</code></pre>
+          </div>
+          
+          <div class="tab-pane" id="apiResponse" style="display: none;">
+            <div id="avatarApiResultGallery">
+                API response details will appear here
+            </div>
+            </div>
+          
+          <div class="tab-pane" id="selectionResult" style="display: none;">
+            <pre id="selectAvatarResult"><code>Selection results will appear here</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+ 
+<footer class="footer">
+  <span>Play-Studios.ai PAM Tester | Professional API Testing Platform</span>
+</footer>
+
+<!-- Registration Modal -->
+<div id="registrationModal" class="registration-modal">
+  <div class="registration-modal-content">
+    <div class="registration-modal-header">
+      <h2>Create Account</h2>
+      <button class="close-modal-btn">&times;</button>
+    </div>
+    <div class="registration-modal-body">
+      <div class="registration-layout">
+        <!-- Left Column: Registration Form -->
+        <div class="registration-form-container">
+          <div id="registrationLoading" style="text-align: center; padding: 2rem; display: none;">
+            <div style="font-size: 2rem; margin-bottom: 1rem;">⏳</div>
+            <p>Loading registration form...</p>
+          </div>
+          
+          <form id="registrationForm">
+            <div id="dynamicFormContainer"></div>
+            
+            <div id="registrationMessage" class="message-container" style="display: none;"></div>
+            
+            <div class="form-actions">
+              <button type="submit" id="btnRegisterSubmit" class="register-btn">
+                <span class="btn-icon"></span>
+                <span class="btn-text">Create Account</span>
+                <div class="btn-shine"></div>
+              </button>
+            </div>
+            
+            <div class="login-prompt">
+              Already have an account? 
+              <a href="#" id="backToLoginFromModal" class="login-link">Log in here</a>
+            </div>
+          </form>
+        </div>
+        
+        <!-- Right Column: Benefits Section -->
+        <div class="benefits-section">
+          <div class="benefits-header">
+            <h3>Benefits of Joining</h3>
+          </div>
+          
+          <ul class="benefits-list">
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Secure Authentication</h4>
+                <p>Industry-standard encryption for your data</p>
+              </div>
+            </li>
+            
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Token-Based Access</h4>
+                <p>Secure API tokens for platform integration</p>
+              </div>
+            </li>
+            
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Automatic Refresh</h4>
+                <p>Seamless token renewal without re-login</p>
+              </div>
+            </li>
+            
+            <li class="benefit-item">
+              <div class="benefit-icon">✓</div>
+              <div class="benefit-content">
+                <h4>Detailed Analytics</h4>
+                <p>Track your usage and token activity</p>
+              </div>
+            </li>
+          </ul>
+          
+          <div class="benefits-stats">
+            <div class="stat-item">
+              <span class="stat-label">Token Type</span>
+              <span class="stat-number">JWT</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Expires In</span>
+              <span class="stat-number">24 hours</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Access Scope</span>
+              <span class="stat-number">Full API Access</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Refresh Token</span>
+              <span class="stat-number">Auto-generated</span>
+            </div>
+          </div>
+          
+          <div class="benefits-testimonial">
+            <p class="testimonial-text">
+              Your access tokens will be generated immediately after registration.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- SIDEBAR + OVERLAY (add once, e.g. right after the header or at the bottom of <body>) -->
+<div id="menuOverlay" class="menu-overlay" hidden></div>
+
+<aside id="appSidebar" class="sidebar-menu" role="navigation" aria-hidden="true">
+  <div class="sidebar-header">
+    <h2>Menu</h2>
+    <button id="btnCloseSidebar" class="close-btn" aria-label="Close menu">&times;</button>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Main menu">
+    <!-- Account (with submenu) -->
+    <div class="menu-item-wrapper">
+      <button class="menu-item" data-toggle="submenu-account" aria-expanded="false">
+        <span class="menu-icon">👤</span>
+        <span class="menu-label">Account</span>
+        <span class="menu-arrow">▸</span>
+      </button>
+
+      <div id="submenu-account" class="submenu" hidden>
+        <button class="submenu-item" data-view="view-overview"><span class="submenu-icon">•</span><span class="submenu-label">Overview</span></button>
+        <button class="submenu-item" data-view="view-profile"><span class="submenu-icon">•</span><span class="submenu-label">Profile</span></button>
+        <button class="submenu-item" data-view="view-wallet"><span class="submenu-icon">•</span><span class="submenu-label">Wallet</span></button>
+        <button class="submenu-item" data-view="view-avatar"><span class="submenu-icon">•</span><span class="submenu-label">Avatar</span></button>
+      </div>
+    </div>
+     <!-- NEW: Bonus (added above Limits) -->
+<div class="menu-item-wrapper">
+  <button class="menu-item"
+          data-toggle="submenu-bonus"
+          aria-expanded="false">
+    <span class="menu-icon">🎁</span>
+    <span class="menu-label">Bonus</span>
+    <span class="menu-arrow">▸</span>
+  </button>
+
+  <div id="submenu-bonus" class="submenu" hidden>
+    <button class="submenu-item" data-view="view-bonus-player">
+      <span class="submenu-icon"></span>
+      <span class="submenu-label">Player</span>
+    </button>
+  </div>
+</div>
+
+
+    <!-- Limits -->
+    <div class="menu-item-wrapper">
+      <button class="menu-item" data-view="view-limits">
+        <span class="menu-icon">🛞</span>
+        <span class="menu-label">Limits</span>
+      </button>
+    </div>
+
+    <!-- Lobby -->
+    <div class="menu-item-wrapper">
+      <button class="menu-item" data-view="view-lobby">
+        <span class="menu-icon">🛎️</span>
+        <span class="menu-label">Lobby</span>
+      </button>
+    </div>
+
+    <!-- Security -->
+    <div class="menu-item-wrapper">
+      <button class="menu-item" data-view="view-security">
+        <span class="menu-icon">🔒</span>
+        <span class="menu-label">Security</span>
+      </button>
+    </div>
+
+    <!-- History -->
+    <div class="menu-item-wrapper">
+      <button class="menu-item" data-view="view-history">
+        <span class="menu-icon">📜</span>
+        <span class="menu-label">History</span>
+      </button>
+    </div>
+
+    <!-- GameLaunch -->
+    <div class="menu-item-wrapper">
+      <button class="menu-item" data-view="view-gamelaunch">
+        <span class="menu-icon">🚀</span>
+        <span class="menu-label">GameLaunch</span>
+      </button>
+    </div>
+  </nav>
+</aside>
+
+
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="modules/ui.js"></script>
+<script src="modules/auth.js"></script>
+<script src="modules/lobby.js"></script>
+<script src="modules/overview.js"></script>
+<script src="modules/profile.js"></script>
+<script src="modules/limits.js"></script>
+<script src="modules/wallet.js"></script>
+<script src="modules/history.js"></script>
+<script src="modules/gamelaunch.js"></script>
+<script src="modules/avatar.js"></script>
+<script src="modules/security.js"></script>
+<script src="modules/registration.js"></script>
+<script src="modules/ingame.js"></script>
+<script src="modules/bonus.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  const btnMenu = document.getElementById('btnMenu');
+  const sidebar = document.getElementById('appSidebar');
+  const overlay = document.getElementById('menuOverlay');
+  const btnClose = document.getElementById('btnCloseSidebar');
+
+  if (!btnMenu || !sidebar || !overlay || !btnClose) return;
+
+  function openSidebar() {
+    sidebar.setAttribute('aria-hidden', 'false');
+    overlay.hidden = false;
+    btnMenu.setAttribute('aria-expanded', 'true');
+    sidebar.focus();
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeSidebar() {
+    sidebar.setAttribute('aria-hidden', 'true');
+    overlay.hidden = true;
+    btnMenu.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
+  }
+
+  btnMenu.addEventListener('click', (e) => {
+    const isOpen = sidebar.getAttribute('aria-hidden') === 'false';
+    if (isOpen) closeSidebar(); else openSidebar();
+  });
+
+  btnClose.addEventListener('click', closeSidebar);
+
+  overlay.addEventListener('click', closeSidebar);
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') closeSidebar();
+  });
+
+  // handle submenu toggles
+  document.querySelectorAll('.menu-item[data-toggle]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = btn.getAttribute('data-toggle');
+      const panel = document.getElementById(id);
+      if (!panel) return;
+      const isOpen = panel.hasAttribute('hidden') ? false : true;
+      if (isOpen) {
+        panel.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.removeAttribute('data-open');
+      } else {
+        panel.removeAttribute('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        btn.setAttribute('data-open', 'true');
+      }
+    });
+  });
+
+  // handle menu-item navigation: call showView(view) if present, then close sidebar
+  document.querySelectorAll('[data-view]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const view = el.getAttribute('data-view');
+      try {
+        if (typeof showView === 'function' && view) {
+          showView(view);
+        }
+      } catch (err) { /* ignore */ }
+      // close the sidebar after click (mobile/desktop)
+      closeSidebar();
+    });
+  });
+
+  // The account toggle button uses data-toggle attribute:
+  // make sure the Account button has data-toggle="submenu-account"
+  const accountBtn = document.querySelector('.menu-item[data-toggle="submenu-account"]');
+  if (accountBtn) {
+    // allow initial toggle state or leave collapsed
+    accountBtn.addEventListener('click', (e) => {
+      // handled by generic toggles above
+    });
+  }
+
+})();
+</script>
+
+</body>
+</html>
